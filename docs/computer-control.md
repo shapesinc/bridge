@@ -65,6 +65,19 @@ in front:
   `click` makes its window main the same way.
 - A `click` at a `point` in a text field or view also **places the caret
   there**. Inactive apps ignore the mouse events that would otherwise do it.
+- A window is matched to its accessibility window **by window id**, not by
+  frame: two windows of one app often share a frame (two browser windows), and
+  the frame alone returned the controls of whichever was in front. The frame is
+  only the fallback when the id cannot be read.
+- A **sheet** (an Open or Save panel, an alert attached to a window) belongs to
+  the window it is attached to. Observing that window, or the sheet's own
+  `window_id` from `apps`, lists the sheet's controls, and the window counts as
+  focused while its sheet has the keys.
+- A `click` on a name inside an unselected list row (a file in an Open panel)
+  **selects the row**, as a first real click does. To choose a file: click its
+  name, observe, then click `Open`. Keys do not reach an Open or Save panel
+  while its app is in the background, because macOS draws the panel in another
+  process; use its controls instead.
 - **Mouse events** posted to the app's process carry its pid and window. From
   macOS 27 they also carry the window-local point, because WindowServer no
   longer derives it and drops the click otherwise.
