@@ -28,7 +28,9 @@ person can keep using the Mac:
   An app that is not running is launched without activation. The reply adds
   the window's `elements`: actionable accessibility elements, each with an
   `index`, role, label/value and `frame` in window-image pixels. Electron apps
-  are asked to expose their accessibility tree first. Chromium and Electron
+  are asked to expose their accessibility tree first. While a sheet (an Open
+  or Save panel, an alert) is attached to the window, only the sheet's
+  elements are listed: the window behind it takes no input. Chromium and Electron
   apps stop drawing a window that is completely covered; such a window is
   raised with the accessibility raise action before capture (`raised: true`).
   That places it just below the active app's front window without activating

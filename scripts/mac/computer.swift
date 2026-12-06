@@ -194,9 +194,22 @@ func enableAccessibilityTree(_ appElement: AXUIElement) {
     AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
 }
 
+// While a sheet is attached (an Open or Save panel, an alert), the window
+// behind it takes no input, so only the sheet's controls are listed. This also
+// keeps the list short: a browser's tab strip and toolbar are left out.
+func inputRoot(_ window: AXUIElement) -> AXUIElement {
+    var root = window
+    for _ in 0..<4 {
+        let children: [AXUIElement] = axValue(root, kAXChildrenAttribute) ?? []
+        guard let sheet = children.last(where: { (axValue($0, kAXRoleAttribute) as String?) == kAXSheetRole }) else { break }
+        root = sheet
+    }
+    return root
+}
+
 // The same deterministic walk runs in the observing and the acting process,
-// so an index refers to the same element; role and frame are checked again
-// before any action.
+// so an index refers to the same element; role, label and frame are checked
+// again before any action.
 func collectElements(_ window: AXUIElement, limit: Int = 150) -> [AXUIElement] {
     var found: [AXUIElement] = [], visited = 0
     func walk(_ element: AXUIElement, _ depth: Int) {
@@ -207,7 +220,7 @@ func collectElements(_ window: AXUIElement, limit: Int = 150) -> [AXUIElement] {
         let children: [AXUIElement] = axValue(element, kAXChildrenAttribute) ?? []
         for child in children { walk(child, depth + 1) }
     }
-    walk(window, 0)
+    walk(inputRoot(window), 0)
     return found
 }
 
