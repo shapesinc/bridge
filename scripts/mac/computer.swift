@@ -194,9 +194,22 @@ func enableAccessibilityTree(_ appElement: AXUIElement) {
     AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
 }
 
+// While a sheet is attached (an Open or Save panel, an alert), the window
+// behind it takes no input, so only the sheet's controls are listed. This also
+// keeps the list short: a browser's tab strip and toolbar are left out.
+func inputRoot(_ window: AXUIElement) -> AXUIElement {
+    var root = window
+    for _ in 0..<4 {
+        let children: [AXUIElement] = axValue(root, kAXChildrenAttribute) ?? []
+        guard let sheet = children.last(where: { (axValue($0, kAXRoleAttribute) as String?) == kAXSheetRole }) else { break }
+        root = sheet
+    }
+    return root
+}
+
 // The same deterministic walk runs in the observing and the acting process,
-// so an index refers to the same element; role and frame are checked again
-// before any action.
+// so an index refers to the same element; role, label and frame are checked
+// again before any action.
 func collectElements(_ window: AXUIElement, limit: Int = 150) -> [AXUIElement] {
     var found: [AXUIElement] = [], visited = 0
     func walk(_ element: AXUIElement, _ depth: Int) {
@@ -207,7 +220,7 @@ func collectElements(_ window: AXUIElement, limit: Int = 150) -> [AXUIElement] {
         let children: [AXUIElement] = axValue(element, kAXChildrenAttribute) ?? []
         for child in children { walk(child, depth + 1) }
     }
-    walk(window, 0)
+    walk(inputRoot(window), 0)
     return found
 }
 
@@ -397,7 +410,8 @@ func observeApp(_ request: [String: Any]) async throws -> [String: Any] {
         entry["frame"] = [((f.minX - frame.minX) * sx).rounded(), ((f.minY - frame.minY) * sy).rounded(),
                           (f.width * sx).rounded(), (f.height * sy).rounded()]
         listed.append(entry)
-        identities.append(["index": index, "role": (axValue(element, kAXRoleAttribute) as String?) ?? "", "frame": rectangle(f)])
+        identities.append(["index": index, "role": (axValue(element, kAXRoleAttribute) as String?) ?? "", "frame": rectangle(f),
+                           "label": entry["label"] as? String ?? ""])
     }
     let front = NSWorkspace.shared.frontmostApplication
     return ["width": image.width, "height": image.height, "display_id": 0,
@@ -573,6 +587,7 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
         let elements = collectElements(target.window)
         guard index >= 0, index < elements.count, let identity = identities.first(where: { ($0["index"] as? Int) == index }),
               let role = identity["role"] as? String, (axValue(elements[index], kAXRoleAttribute) as String?) == role,
+              (describe(elements[index])["label"] as? String ?? "") == identity["label"] as? String ?? "",
               let saved = identity["frame"] as? [String: Double], let now = axFrame(elements[index]),
               abs(now.minX - (saved["x"] ?? .nan)) < 3, abs(now.minY - (saved["y"] ?? .nan)) < 3 else {
             throw fail("stale_observation", "That element changed. Observe the app again and use the new index.")
