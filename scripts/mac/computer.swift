@@ -260,6 +260,24 @@ let windowLocationStamp: WindowLocationStamp? = {
           let symbol = dlsym(dlopen(nil, RTLD_NOW), "CGEventSetWindowLocation") else { return nil }
     return unsafeBitCast(symbol, to: WindowLocationStamp.self)
 }()
+// The WindowServer id behind an accessibility window. Not in the public SDK,
+// so it is optional: without it windows are matched by frame as before.
+typealias AXWindowIDGetter = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+let axWindowIDGetter: AXWindowIDGetter? = {
+    guard let symbol = dlsym(dlopen(nil, RTLD_NOW), "_AXUIElementGetWindow") else { return nil }
+    return unsafeBitCast(symbol, to: AXWindowIDGetter.self)
+}()
+func axWindowID(_ element: AXUIElement) -> CGWindowID? {
+    var id = CGWindowID(0)
+    guard let get = axWindowIDGetter, get(element, &id) == .success, id != 0 else { return nil }
+    return id
+}
+// Sheets attached to a window, and sheets on those (a panel's own alert).
+func axSheets(_ window: AXUIElement, _ depth: Int = 0) -> [AXUIElement] {
+    guard depth < 3 else { return [] }
+    let sheets = ((axValue(window, kAXChildrenAttribute) as [AXUIElement]?) ?? []).filter { (axValue($0, kAXRoleAttribute) as String?) == "AXSheet" }
+    return sheets + sheets.flatMap { axSheets($0, depth + 1) }
+}
 func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
     abs(a.minX - b.minX) < 2 && abs(a.minY - b.minY) < 2 && abs(a.width - b.width) < 2 && abs(a.height - b.height) < 2
 }
@@ -283,8 +301,14 @@ func resolveWindow(pid: pid_t, windowID: CGWindowID?) async throws -> (AppWindow
     if windowID != nil && window.windowID != windowID! { throw fail("desktop_changed", "That window closed. Observe the app again.") }
     let appElement = AXUIElementCreateApplication(pid)
     enableAccessibilityTree(appElement)
-    // Match the capture window to its accessibility window by frame.
-    let axWindow = axWindows(appElement).min { a, b in
+    // Match the capture window to its accessibility window by window id. Two
+    // windows of one app often share a frame (two browser windows), and a sheet
+    // (an Open or Save panel) is a window of its own that the app lists under
+    // the window it is attached to, so the frame alone picks the wrong one.
+    let listed = axWindows(appElement)
+    let axWindow = listed.first { axWindowID($0) == window.windowID }
+        ?? listed.first { axSheets($0).contains { axWindowID($0) == window.windowID } }
+        ?? listed.min { a, b in
         let fa = axFrame(a) ?? .zero, fb = axFrame(b) ?? .zero
         return abs(fa.minX - window.frame.minX) + abs(fa.minY - window.frame.minY) + abs(fa.width - window.frame.width)
             < abs(fb.minX - window.frame.minX) + abs(fb.minY - window.frame.minY) + abs(fb.width - window.frame.width)
@@ -580,11 +604,20 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
     // Keys go to the window this app has focused, which is not necessarily the
     // observed one. Make the observed window the app's main window, as a real
     // click would; the app stays inactive and the person's front app keeps focus.
+    // The observed window counts as focused when the app's focused window is it
+    // or a sheet on it: keys for an Open or Save panel go to the sheet. Compared
+    // by window id, since another window of the app can share the frame.
     func focusWindow() -> Bool {
-        if let focused: AXUIElement = axValue(target.appElement, kAXFocusedWindowAttribute), let f = axFrame(focused), sameFrame(f, frame) { return true }
+        func observedHasFocus() -> Bool {
+            guard let focused: AXUIElement = axValue(target.appElement, kAXFocusedWindowAttribute) else { return false }
+            guard let id = axWindowID(focused), let own = axWindowID(target.window) else {
+                return axFrame(focused).map { sameFrame($0, frame) } ?? false
+            }
+            return id == own || id == CGWindowID(windowID) || axSheets(target.window).contains { axWindowID($0) == id }
+        }
+        if observedHasFocus() { return true }
         AXUIElementSetAttributeValue(target.window, kAXMainAttribute as CFString, kCFBooleanTrue)
-        guard let focused: AXUIElement = axValue(target.appElement, kAXFocusedWindowAttribute), let f = axFrame(focused) else { return false }
-        return sameFrame(f, frame)
+        return observedHasFocus()
     }
     if ["type", "press_key"].contains(operation), !focusWindow() {
         throw fail("target_not_focused", "Keys would go to another window of this app. Click a field in the observed window first.")
@@ -619,6 +652,15 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
         }
         return nil
     }
+    func enclosingRow(_ start: AXUIElement) -> AXUIElement? {
+        var current: AXUIElement? = axValue(start, kAXParentAttribute)
+        for _ in 0..<3 {
+            guard let element = current else { return nil }
+            if ["AXRow", "AXOutlineRow"].contains((axValue(element, kAXRoleAttribute) as String?) ?? "") { return element }
+            current = axValue(element, kAXParentAttribute)
+        }
+        return nil
+    }
     var method = "event"
     switch operation {
     case "click":
@@ -641,6 +683,11 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
             if right, axActions(e).contains(kAXShowMenuAction as String),
                AXUIElementPerformAction(e, kAXShowMenuAction as CFString) == .success { method = "accessibility"; break }
             let role: String = axValue(e, kAXRoleAttribute) ?? ""
+            // A name in a list (a file in an Open panel, a Finder row) is a text
+            // field inside a row: the first real click selects the row, and only
+            // a click on an already selected row goes to the text.
+            if !right, textRoles.contains(role), let row = enclosingRow(e), (axValue(row, kAXSelectedAttribute) as Bool?) == false,
+               AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue) == .success { method = "accessibility_select"; break }
             if !right, textRoles.contains(role), AXUIElementSetAttributeValue(e, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success {
                 // A click at a point in text puts the caret there; inactive apps
                 // ignore the mouse events that would otherwise do it.
