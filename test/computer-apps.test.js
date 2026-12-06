@@ -55,6 +55,38 @@ test("an app observation binds input to that app's window and its elements, once
   assert.equal((await f.run(click)).error_type, "stale_observation");
 });
 
+test("an element action may use an app observation for two minutes; points, keys and menus only for 30 seconds", async () => {
+  let t = 0;
+  const f = fixture({ now: () => t });
+  const observe = async () => (await f.run({ operation: "observe", app: "Chat" })).result;
+  const first = await observe();
+  assert.equal(first.expires_in_ms, 30000);
+  assert.equal(first.element_expires_in_ms, 120000);
+  // An agent that takes 35 s to read the observation can still act on an element;
+  // the helper checks that element again before it runs.
+  t = 35000;
+  const click = { operation: "click", element: 0, observation_id: first.observation_id };
+  assert.equal((await f.run(click)).success, true);
+  assert.equal(f.calls.at(-1).expected.element_identities[0].role, "AXButton");
+  assert.equal((await f.run(click)).error_type, "stale_observation");
+  // Late input aimed at pixels, focus or a menu is refused before the helper,
+  // and the refusal does not use up the observation.
+  const second = await observe();
+  t += 30001;
+  const sent = f.calls.length;
+  for (const input of [{ operation: "click", point: [10, 10] }, { operation: "type", text: "hi" }, { operation: "press_key", keys: ["RETURN"] },
+    { operation: "scroll", point: [10, 10], dx: 0, dy: -100 }, { operation: "menu", path: ["File", "Open"] }]) {
+    const reply = await f.run({ ...input, observation_id: second.observation_id });
+    assert.equal(reply.error_type, "stale_observation", JSON.stringify(input));
+    assert.equal(reply.dispatched, false);
+  }
+  assert.equal(f.calls.length, sent);
+  assert.equal((await f.run({ operation: "set_text", element: 0, text: "cover.png", observation_id: second.observation_id })).success, true);
+  const third = await observe();
+  t += 120001;
+  assert.equal((await f.run({ operation: "click", element: 0, observation_id: third.observation_id })).error_type, "stale_observation");
+});
+
 test("on a Mac a whole-screen view is look-only: its input never reaches the helper", async () => {
   const f = fixture();
   const screen = await f.run({ operation: "observe" });

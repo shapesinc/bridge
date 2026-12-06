@@ -373,7 +373,8 @@ func observeApp(_ request: [String: Any]) async throws -> [String: Any] {
         entry["frame"] = [((f.minX - frame.minX) * sx).rounded(), ((f.minY - frame.minY) * sy).rounded(),
                           (f.width * sx).rounded(), (f.height * sy).rounded()]
         listed.append(entry)
-        identities.append(["index": index, "role": (axValue(element, kAXRoleAttribute) as String?) ?? "", "frame": rectangle(f)])
+        identities.append(["index": index, "role": (axValue(element, kAXRoleAttribute) as String?) ?? "", "frame": rectangle(f),
+                           "label": entry["label"] as? String ?? ""])
     }
     let front = NSWorkspace.shared.frontmostApplication
     return ["width": image.width, "height": image.height, "display_id": 0,
@@ -549,6 +550,7 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
         let elements = collectElements(target.window)
         guard index >= 0, index < elements.count, let identity = identities.first(where: { ($0["index"] as? Int) == index }),
               let role = identity["role"] as? String, (axValue(elements[index], kAXRoleAttribute) as String?) == role,
+              (describe(elements[index])["label"] as? String ?? "") == identity["label"] as? String ?? "",
               let saved = identity["frame"] as? [String: Double], let now = axFrame(elements[index]),
               abs(now.minX - (saved["x"] ?? .nan)) < 3, abs(now.minY - (saved["y"] ?? .nan)) < 3 else {
             throw fail("stale_observation", "That element changed. Observe the app again and use the new index.")

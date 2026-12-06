@@ -38,9 +38,16 @@ person can keep using the Mac:
   first; otherwise events posted to that process), `set_text` (replace an
   element's text), `type`, `press_key`, `scroll` and `menu` (`path` of menu
   titles). Each input re-checks the window's identity and geometry, and an
-  element's role and position, before acting; a change fails closed with
+  element's role, label and position, before acting; a change fails closed with
   `desktop_changed` or `stale_observation`. `move` and `drag` need the whole
   screen.
+- Because an element action is checked again before it runs, `click` with
+  `element` and `set_text` accept an app observation for 2 minutes
+  (`element_expires_in_ms`). An agent often needs more than 30 seconds to read
+  an observation with its element list and image. Points, `type`,
+  `press_key`, `scroll` and `menu` act on whatever is there at the time, so
+  they keep the 30-second window (`expires_in_ms`). A late one is refused
+  before dispatch and does not use up the observation.
 
 Observations stay single-use and scoped to the chat. Using one never voids
 another chat's observation. App-scoped operations run in parallel. Password
