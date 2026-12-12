@@ -27,7 +27,7 @@ function adminShell(cmd, shell, { cwd, exists = fs.existsSync } = {}) {
     // The elevated shell starts in / with a minimal environment.
     const script = cwd ? `cd ${shellQuote(cwd)} || exit 1\n${cmd}` : cmd;
     return { executable: "/usr/bin/osascript", args: ["-e", "on run argv",
-      "-e", "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges",
+      "-e", "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges without altering line endings",
       "-e", "end run", script, adminPrompt(cmd)], shell, admin: true, cleanup() {} };
   }
   if (process.platform === "win32") {

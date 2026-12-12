@@ -31,7 +31,7 @@ test("an administrator command is handed to the macOS prompt as text, never thro
   assert.equal(transport.admin, true);
   // The command and the prompt are argv items; AppleScript source is fixed.
   assert.deepEqual(transport.args.slice(0, 6), ["-e", "on run argv",
-    "-e", "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges", "-e", "end run"]);
+    "-e", "do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges without altering line endings", "-e", "end run"]);
   assert.equal(transport.args[6], `cd '/tmp/it'\\''s here' || exit 1\n${cmd}`);
   assert.equal(transport.args[7], adminPrompt(cmd));
   assert.ok(transport.args[7].includes(cmd), "the person reads the exact command");
