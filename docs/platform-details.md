@@ -42,8 +42,9 @@ variables, quotes and Unicode. Use `shell=cmd` explicitly for a single-line
 cmd.exe command. The scheduled task remains **LeastPrivilege**: sharing a
 computer with another chat member does not grant administrator rights.
 `sysinfo.elevated` reports the actual token (or null if it cannot be checked).
-For a task needing elevation, the owner must review and perform that specific
-operation in an Administrator terminal. `update` or `restart` rewrites the
+A command that needs administrator rights is started with `admin: true` (see
+[commands.md](commands.md)): the operating system shows its own prompt on the
+computer and the command runs only if the person there approves it. `update` or `restart` rewrites the
 scheduled task with a valid UTF-16 BOM; existing pairing is retained.
 
 Recoverable commands use `/commands/start`, `/commands/status` and
@@ -74,8 +75,27 @@ tests actual Task Scheduler registration, script execution and cancellation.
 
 Keep-awake is enabled by default and can be disabled at setup with `--no-awake`.
 It prevents idle system sleep while the service runs, using `caffeinate`,
-`systemd-inhibit`, or Windows `SetThreadExecutionState`. It does not unlock the
-screen, keep the display lit, override a closed laptop lid, power on a shut-down
-computer, or maintain a connection without internet. The service reconnects
+`systemd-inhibit`, or Windows `SetThreadExecutionState`, and on a Mac or Windows
+laptop it also keeps the computer running with the lid closed:
+
+- **macOS**: lid-close sleep is switched off with `pmset -a disablesleep 1`
+  while the connection is on and back on when it stops. That needs
+  administrator rights, so the first connection shows the macOS password
+  dialog once. Approving installs a sudoers rule
+  (`/private/etc/sudoers.d/shapes-inc-lid-awake`) that allows this user exactly
+  `pmset -a disablesleep 0` and `pmset -a disablesleep 1`, checked with
+  `visudo` before it is put in place; later starts and stops need no prompt.
+  Declining is remembered and not asked again on its own. A Mac whose
+  lid-close sleep was already off is left as it is. To remove the approval,
+  delete that file.
+- **Windows**: the current power plan's lid-close action is set to "do
+  nothing" for both battery and mains, and the previous values are saved and
+  restored when the connection stops.
+- `awake off` turns all of this off and restores what Bridge changed.
+
+A laptop kept running with the lid closed uses battery and makes heat; keep it
+on power and out of a closed bag. Keep-awake does not unlock the screen, keep
+the display lit, power on a shut-down computer, or maintain a connection
+without internet. The service reconnects
 after wake or network recovery. Automatic startup begins after user sign-in;
 there is no desktop session available before sign-in.

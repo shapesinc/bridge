@@ -149,7 +149,13 @@ that name:
 
 The bundled `shapes.inc Bridge Computer` executable captures with ScreenCaptureKit
 and posts CoreGraphics events; it checks consent in that process and never changes
-the clipboard or prompts for permission from a remote action. Installation without
+the clipboard. When an action is refused for a missing macOS permission
+(`accessibility_denied`, `screen_recording_denied`), the running connection
+raises that permission's system prompt on the computer and opens its Settings
+pane, at most once per permission every five minutes, and the reply carries
+`permission` and `permission_prompt: "shown"` so the caller can ask the person to
+allow it and then retry. A read refused with `EPERM` does the same for Full
+Disk Access. `/capabilities.features.permission_prompts` advertises this. Installation without
 that signed native executable advertises the capability as unavailable. The
 Windows bundle uses `shapes.inc Bridge Computer.exe` with desktop capture and
 Windows input APIs. It validates the foreground window, display geometry,
