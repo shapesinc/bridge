@@ -8,6 +8,7 @@ const { startTunnel } = require("./tunnel");
 const { apiRequest } = require("./account");
 const { stateDir, readState, writeState, removeState } = require("./state");
 const { keepAwake } = require("./awake");
+const { lidAwake } = require("./lid-awake");
 const { getPermissions, requestPermissions } = require("./permissions");
 const { disableStartup: disableStartupService } = require("./service");
 
@@ -30,10 +31,12 @@ function enablePrivateLog() {
 
 async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, request = apiRequest,
   permissions = getPermissions, requestNativePermissions = requestPermissions, awakeFactory = keepAwake,
+  // A caller that replaces keep-awake (tests, fixtures) must not change this computer's power settings either.
+  lidFactory = awakeFactory === keepAwake ? lidAwake : () => ({ status: () => "disabled", start() {}, request() {}, stop() {} }),
   disableStartup = disableStartupService, signal, heartbeatMs = 30000, retryMs = 1000 } = {}) {
   const config = readState("config");
   if (!config?.device_token) throw new Error("Run shapes-bridge install to connect this computer.");
-  let stopping = false, server, tunnel, awake, permissionBusy = false;
+  let stopping = false, server, tunnel, awake, lid, permissionBusy = false;
   let permissionState = {}, connection = "starting", lastHeartbeat = null, lastError = null, registeredEndpoint = null;
   let wake;
   const sleep = (ms) => new Promise((resolve) => {
@@ -47,7 +50,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
     permissions: permissionState, error: lastError,
   });
   const log = (message) => process.stdout.write(`[${new Date().toISOString()}] ${message}\n`);
-  const shutdown = () => { stopping = true; wake?.(); tunnel?.child.kill(); server?.closeAllConnections?.(); server?.close(); awake?.stop(); };
+  const shutdown = () => { stopping = true; wake?.(); tunnel?.child.kill(); server?.closeAllConnections?.(); server?.close(); awake?.stop(); lid?.stop(); };
   if (signal?.aborted) stopping = true;
   signal?.addEventListener("abort", shutdown, { once: true });
   process.on("SIGINT", shutdown);
@@ -62,7 +65,9 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
         removeState("permission-request");
         // { probe: true } only refreshes the state (the installer polls while
         // the person grants access); anything else asks the OS.
-        if (!requested.probe) await requestNativePermissions(requested);
+        // The lid-closed approval is Bridge's own setting, not an OS privacy grant.
+        if (requested.permission === "lid_closed") lid?.request();
+        else if (!requested.probe) await requestNativePermissions(requested);
       }
       permissionState = { ...await permissions(), background_service: "enabled", keep_awake: awake?.status() || "disabled" };
       status();
@@ -84,6 +89,11 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
     const token = crypto.randomBytes(32).toString("base64url");
     server = await serve({ port: 0, token });
     awake = awakeFactory({ enabled: config.keep_awake !== false });
+    // Staying awake includes a closed laptop lid. Turning keep-awake off puts
+    // back whatever Bridge changed earlier.
+    lid = lidFactory();
+    try { if (config.keep_awake !== false) lid.start(); else lid.stop(); }
+    catch (error) { log(`Lid-closed setting unavailable: ${error.message}`); }
     await refreshPermissions();
     const permissionTimer = setInterval(() => {
       if (fs.existsSync(path.join(stateDir(), "permission-request.json"))) void refreshPermissions();
@@ -115,7 +125,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
                 writeState("config", { ...config, revoked: true });
                 connection = "revoked"; lastError = "This computer was removed from shapes.inc. Run install to reconnect."; status();
                 log(lastError);
-                tunnel.child.kill(); server.closeAllConnections?.(); server.close(); awake.stop();
+                tunnel.child.kill(); server.closeAllConnections?.(); server.close(); awake.stop(); lid?.stop();
                 // Stop relaunching at sign-in: the account must pair this computer again.
                 try { disableStartup(); } catch { /* best effort */ }
                 return;

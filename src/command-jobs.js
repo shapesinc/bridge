@@ -268,15 +268,16 @@ function forget(id) {
 
 async function start(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)
-      || Object.keys(body).some((key) => !["cmd", "cwd", "timeout", "shell", "scope", "request_key"].includes(key))
+      || Object.keys(body).some((key) => !["cmd", "cwd", "timeout", "shell", "admin", "scope", "request_key"].includes(key))
       || typeof body.cmd !== "string" || !body.cmd.trim() || body.cmd.length > 100000
       || (body.cwd !== undefined && typeof body.cwd !== "string")
       || !Number.isInteger(body.timeout) || body.timeout < 1 || body.timeout > 600
       || (body.shell !== undefined && !["powershell", "cmd", "sh"].includes(body.shell))
+      || (body.admin !== undefined && typeof body.admin !== "boolean")
       || typeof body.scope !== "string" || !HEX.test(body.scope)
-      || typeof body.request_key !== "string" || !HEX.test(body.request_key)) throw error("Supply cmd, timeout (1–600), trusted scope/request_key, and optional cwd/shell.");
+      || typeof body.request_key !== "string" || !HEX.test(body.request_key)) throw error("Supply cmd, timeout (1–600), trusted scope/request_key, and optional cwd/shell/admin.");
   const id = digest([body.scope, body.request_key]);
-  const fingerprint = digest([body.cmd, body.cwd || null, body.timeout, body.shell || null]);
+  const fingerprint = digest([body.cmd, body.cwd || null, body.timeout, body.shell || null, ...(body.admin ? ["admin"] : [])]);
   try {
     const existing = load(id);
     if (existing.fingerprint && existing.fingerprint !== fingerprint) throw error("The command request key was reused for different arguments.", 409, "command_conflict");

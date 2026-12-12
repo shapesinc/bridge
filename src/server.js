@@ -30,7 +30,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
-const { elevationStatus } = require("./command-shell");
+const { elevationStatus, adminAvailable } = require("./command-shell");
 const commandJobs = require("./command-jobs");
 const { URL } = require("node:url");
 const { startJob, publicStatus, listJobs, cancelJob, respondJob, sendTurn, sessionStatus,
@@ -45,6 +45,7 @@ const { runtimeCapabilities } = require("./runtime-capabilities");
 const { runCommand: startCommandProcess } = require("./command-process");
 const { commandStatus, cancelCommand } = require("./commands");
 const { loadLoginShellAuth } = require("./login-shell-env");
+const { writeState } = require("./state");
 
 const MAX_OUTPUT = 20000;
 const MAX_FILE_READ = 100000;
@@ -204,7 +205,8 @@ async function sysinfo(readElevation = elevationStatus) {
  * @param {{port:number, token:string}} opts
  * @returns {Promise<import('node:http').Server>}
  */
-function startServer({ port, token, computerControl = createComputerControl(), platform = process.platform, readElevation = elevationStatus }) {
+function startServer({ port, token, computerControl = createComputerControl(), platform = process.platform, readElevation = elevationStatus,
+  requestPermission = (permission) => writeState("permission-request", { permission }) }) {
   // A process's elevation cannot change while it runs, and on Windows each
   // check starts PowerShell. Keep the first definite answer instead of paying
   // for it on every discovery call; an unanswered check is asked again.
@@ -223,6 +225,25 @@ function startServer({ port, token, computerControl = createComputerControl(), p
     return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
   };
 
+  // A refused action asks for the missing permission itself: the running
+  // connection raises the macOS prompt (and opens the matching Settings pane)
+  // on the computer, so the person can allow it and the action can be retried.
+  // One prompt per permission every five minutes; a retry loop must not stack
+  // dialogs on someone's screen.
+  const prompted = new Map();
+  const promptFor = (permission) => {
+    if (platform !== "darwin") return false;
+    const last = prompted.get(permission) || 0;
+    if (Date.now() - last < 5 * 60 * 1000) return true;
+    try { requestPermission(permission); prompted.set(permission, Date.now()); return true; }
+    catch { return false; }
+  };
+  const DENIED = { accessibility_denied: "accessibility", screen_recording_denied: "screen_recording", automation_denied: "automation" };
+  const withPermissionPrompt = (result) => {
+    const permission = result && !result.success ? DENIED[result.error_type] : null;
+    return permission && promptFor(permission) ? { ...result, permission, permission_prompt: "shown" } : result;
+  };
+
   const server = http.createServer(async (req, res) => {
     let url;
     try {
@@ -239,7 +260,7 @@ function startServer({ port, token, computerControl = createComputerControl(), p
     }
     if (route === "/capabilities" && method === "GET") {
       return sendJson(res, 200, { bridge: "shapes-bridge", actions: CAPABILITIES, features: {
-        command_jobs: true, interactive_codex: true, idempotent_start: true, job_list: true, agent_sessions: true,
+        command_jobs: true, admin_commands: adminAvailable(), permission_prompts: platform === "darwin", interactive_codex: true, idempotent_start: true, job_list: true, agent_sessions: true,
         // Personal agents take the person's chat images, and write wherever the
         // person points them (no worktree rule).
         agent_images: true, agent_any_folder: true,
@@ -293,7 +314,7 @@ function startServer({ port, token, computerControl = createComputerControl(), p
       if (route === "/computer" && method === "POST") {
         const result = await computerControl.execute(await readBody(req, 32768),
           { allowActivation: req.headers["x-shapes-computer-activation"] === "brief" });
-        return sendJson(res, result.success ? 200 : 409, result);
+        return sendJson(res, result.success ? 200 : 409, withPermissionPrompt(result));
       }
       if (route === "/sessions/create" && method === "POST") {
         try { return sendJson(res, 200, await createSession(await readBody(req))); }
@@ -539,7 +560,9 @@ function startServer({ port, token, computerControl = createComputerControl(), p
       // A missing or unreadable path is the caller's answer, not a helper fault.
       if ((route === "/read" || route === "/ls") && !err.statusCode) {
         if (["ENOENT", "ENOTDIR"].includes(err.code)) return sendJson(res, 404, { error: String(err.message), error_type: "path_not_found" });
-        if (["EACCES", "EPERM"].includes(err.code)) return sendJson(res, 403, { error: String(err.message), error_type: "path_denied" });
+        if (["EACCES", "EPERM"].includes(err.code)) return sendJson(res, 403, { error: String(err.message), error_type: "path_denied",
+          // macOS answers EPERM for folders behind Full Disk Access; open that pane.
+          ...(err.code === "EPERM" && promptFor("full_disk_access") ? { permission: "full_disk_access", permission_prompt: "shown" } : {}) });
       }
       return sendJson(res, err.statusCode || 500, { error: String(err && err.message ? err.message : err), ...(err.errorType ? { error_type: err.errorType } : {}) });
     }

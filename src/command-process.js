@@ -2,12 +2,12 @@
 const fs = require("node:fs");
 const { spawnOwned, signalOwned, ownedCleanup, disposeOwned } = require("./owned-process");
 const { localEnvironment, expandHome } = require("./local-workspace");
-const { commandShell } = require("./command-shell");
+const { commandShell, adminDeclined } = require("./command-shell");
 const { descendantGroups: collectDescendantGroups } = require("./embedded-children");
 const MAX_COMMAND_BUFFER = 4 * 1024 * 1024;
 const tail = (value) => value.length > 20000 ? value.slice(-20000) : value;
 
-function runCommand({ cmd, cwd, timeout, shell, signal: abortSignal }, { signal = (pid, name) => process.kill(pid, name),
+function runCommand({ cmd, cwd, timeout, shell, admin, signal: abortSignal }, { signal = (pid, name) => process.kill(pid, name),
   descendantGroups = collectDescendantGroups, platform = process.platform, spawnProcess = spawnOwned,
   signalProcess = signalOwned } = {}) {
   const seconds = Math.max(1, Math.min(Number(timeout) || 60, 600));
@@ -110,8 +110,14 @@ function runCommand({ cmd, cwd, timeout, shell, signal: abortSignal }, { signal 
       disposeOwned(child);
       if (platform === "win32" && child?.pid && !exited()) child.unref();
       try { transport?.cleanup(); } catch { /* Windows can retain an open script handle briefly. */ }
-      resolve({ exit_code: uncertain || stopped || error || code === null ? -1 : code,
+      const exitCode = uncertain || stopped || error || code === null ? -1 : code;
+      // The person answering "no" is reported as such, so the caller does not
+      // read it as a broken command and try another route.
+      const declined = transport?.admin && !stopped && adminDeclined({ exit_code: exitCode, stderr }, platform);
+      resolve({ exit_code: exitCode,
         stdout: tail(stdout), stderr: tail(stderr), stopped: stopped || null, cleanup_confirmed: confirmed,
+        ...(transport?.admin ? { admin: true } : {}),
+        ...(declined ? { admin_declined: true, error_type: "admin_declined" } : {}),
         ...(uncertain ? { outcome_unknown: true, error_type: "command_exit_unconfirmed" } : {}),
         shell: transport?.shell || shell, output_truncated: stdout.length > 20000 || stderr.length > 20000,
         ...(stopped ? { termination_reason: stopped === "cancelled" ? "command cancelled" : stopped } : {}) });
@@ -141,7 +147,7 @@ function runCommand({ cmd, cwd, timeout, shell, signal: abortSignal }, { signal 
     };
     try {
       if (abortSignal?.aborted) { stopped = "cancelled"; finish(null); return; }
-      transport = commandShell(cmd, shell);
+      transport = commandShell(cmd, shell, { admin: admin === true, cwd: workdir });
       child = spawnProcess(transport.executable, transport.args, { cwd: workdir, env: localEnvironment(),
         windowsCommand: transport.windowsCommand || false, releaseOnSuccess: true, cleanupReceipt: true,
         detached: platform !== "win32", windowsHide: true, stdio: [platform === "win32" ? "pipe" : "ignore", "pipe", "pipe"] });
