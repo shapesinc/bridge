@@ -164,16 +164,25 @@ test("Windows sets the lid action to do nothing and puts the person's values bac
   assert.ok(!already.calls.some((call) => call.startsWith("/set")), "a lid action the person chose is untouched");
 });
 
-test("real Windows power plan: lid action is changed and restored", { skip: process.platform !== "win32" }, withHome(async () => {
+test("real Windows power plan: lid action is changed and restored", { skip: process.platform !== "win32" }, async (t) => withHome(async () => {
   const query = () => [...String(spawnSync("powercfg.exe", ["/query", "SCHEME_CURRENT", "SUB_BUTTONS", "LIDACTION"], { encoding: "utf8" }).stdout).matchAll(/0x([0-9a-fA-F]{8})\s*$/gm)].map((match) => Number.parseInt(match[1], 16)).slice(-2);
   const before = query();
-  if (before.length !== 2) return; // No lid setting on this machine.
-  const helper = lidAwake();
-  assert.equal(helper.start(), "enabled");
-  assert.deepEqual(query(), [0, 0]);
-  helper.stop();
-  assert.deepEqual(query(), before);
-}));
+  if (before.length !== 2) return t.skip("this machine's power plan has no lid setting");
+  t.diagnostic(`lid action before: AC ${before[0]}, DC ${before[1]}`);
+  // Start from a plan that does act on the lid, so the change is observable.
+  for (const [flag, value] of [["/setacvalueindex", 1], ["/setdcvalueindex", 1]]) spawnSync("powercfg.exe", [flag, "SCHEME_CURRENT", "SUB_BUTTONS", "LIDACTION", String(value)]);
+  try {
+    assert.deepEqual(query(), [1, 1]);
+    const helper = lidAwake();
+    assert.equal(helper.start(), "enabled");
+    assert.deepEqual(query(), [0, 0]);
+    helper.stop();
+    assert.deepEqual(query(), [1, 1]);
+  } finally {
+    spawnSync("powercfg.exe", ["/setacvalueindex", "SCHEME_CURRENT", "SUB_BUTTONS", "LIDACTION", String(before[0])]);
+    spawnSync("powercfg.exe", ["/setdcvalueindex", "SCHEME_CURRENT", "SUB_BUTTONS", "LIDACTION", String(before[1])]);
+  }
+})());
 
 test("real Windows elevation returns the elevated command's output and exit code", { skip: process.platform !== "win32" || process.env.SHAPES_TEST_WINDOWS_ADMIN !== "1" }, withHome(async () => {
   const transport = commandShell("Write-Output ([Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)); Write-Output 'héllo'; exit 7", "powershell", { admin: true });
