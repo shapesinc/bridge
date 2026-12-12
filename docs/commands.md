@@ -20,6 +20,28 @@ contract; the capability boolean alone does not select a protocol.
   `cleanup_confirmed:true` mean no command started; no command hash is invented.
   Exclusive initial receipt creation prevents a delayed start overwriting it.
 
+## Administrator commands
+
+`/capabilities.features.admin_commands=true` means `POST /commands/start` also
+accepts `admin: true`. Bridge itself stays unprivileged and never receives a
+password. The operating system asks the person at the computer:
+
+- **macOS**: the system authentication dialog, showing the command text
+  (cut after 400 characters, with the remaining length stated).
+- **Windows**: the UAC prompt. PowerShell only. The elevated shell writes its
+  output to the command's private directory and the receipt carries it with
+  the elevated exit code.
+- **Linux**: `pkexec`, when installed.
+
+The command runs as an administrator only after approval. If the person closes
+the prompt, nothing runs and the receipt has `admin_declined: true` and
+`error_type: "admin_declined"`. An unanswered prompt ends at the command's
+`timeout`. `admin` is part of the request fingerprint, so a request key used
+for an ordinary command cannot be replayed as an administrator one. Who may
+send `admin: true` is the caller's decision, like `scope`; an elevated process
+runs outside Bridge's process ownership, so cancelling stops the prompt or the
+wrapper but cannot signal a root process that already started.
+
 Protocol 1 uses numeric millisecond timestamps, `job_id`, `command_hash`, state,
 exit status and bounded stdout/stderr. States are `queued`, `running`,
 `completed`, `failed`, `cancelled`, `timed_out` and `interrupted`. A detached

@@ -89,7 +89,7 @@ async function install() {
   if (!status) throw new Error("The background service has not started. Run logs for details. Use the default install location; macOS may block background apps stored in Downloads or Desktop.");
   if (status.connection === "connected") log("Connected. shapes.inc Bridge starts automatically when you sign in to this computer.");
   else log("Setup saved. The background service is still connecting; it will retry automatically. Run status or logs to check progress.");
-  log("Keep awake is " + (config.keep_awake ? "on (display lock and lid settings stay in place)." : "off."));
+  log("Keep awake is " + (config.keep_awake ? "on (the computer stays reachable with the lid closed; display lock stays in place)." : "off."));
   if (!argv.includes("--no-permissions")) await guidedPermissions();
   log("You can close this terminal.");
   if (process.platform === "darwin") log(`${APP_NAME} is installed in ${runtimePaths().app}. Open it any time to restart the connection.`);

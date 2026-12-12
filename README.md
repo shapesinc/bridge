@@ -132,7 +132,7 @@ Replace `status` with any of these commands. No shell profile changes are made.
   `permissions screen_recording`, `permissions full_disk_access` or
   `permissions automation`; the last two open the corresponding macOS settings
   pane.
-- `awake off` / `awake on`: disable or enable prevention of idle system sleep.
+- `awake off` / `awake on`: disable or enable keeping the computer awake while connected (idle sleep, and a closed laptop lid on macOS and Windows).
 - `logs`: show recent private activity logs.
 - `uninstall`: stop the service, revoke the account's device credential, and
   remove automatic startup. Private local logs and runtime files remain for
