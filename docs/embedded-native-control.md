@@ -25,6 +25,21 @@ explicit runtime failure, and connection loss after an acknowledged heartbeat
 remain errors. The host cancels its exact attempt after a terminal failure or
 its overall deadline, allowing a fresh attempt after cleanup.
 
+### Chrome history the person allows
+
+Three optional, read-only operations let the app look at one Chrome profile's history on this computer. They exist only on this private host boundary. A chat or an agent cannot call them, with or without a connected computer.
+
+- `listBrowserProfiles({expectedUserId})` returns `{profiles:[{id,name,email}]}`, the Chrome profiles that have history, largest first. The list is empty when Chrome is not installed.
+- `readBrowserHistory({expectedUserId,profileId})` returns `{visits,days,withheld,from,to,perDay,summary}` for that profile's last 90 days. `perDay` is `[["Oct 28",34],…]`. `summary` is plain text, capped so the reply always fits in 64 KiB.
+- `countBrowserDays({expectedUserId,guesses})` takes up to 40 `{sites,phrases}` guesses and returns `{active,counts:[{days,recent,samples}]}` in the same order: on how many separate days each one shows up, on how many of the last 30, and up to four page titles. It fails with `browser_history_unavailable` when nothing has been read.
+- `forgetBrowserHistory({})` drops what was read. The host sends it when the page that asked is gone; it is never offered to a page.
+
+The three reading operations need the host's verified account, like `listPersonalAgents`, and no connected computer. **The host must ask the person in its own window first** and refuse with `browser_history_not_allowed` when they say no. Bridge cannot see that answer, so a host must never forward these operations from a page silently.
+
+Reading works on a private copy of the profile's history file, which is deleted before the reply. Nothing is uploaded or written to disk. Email, messages, calendar, password, bank, health, dating and adult sites are skipped and only counted in `withheld`, and email addresses, links and long numbers are removed from titles. This is a list of known names, so it can miss a site. The rows stay in memory for `countBrowserDays` and are dropped on `forgetBrowserHistory`, `detach`, a changed or cleared account, disposal, or 15 minutes without a question.
+
+Reading needs `node:sqlite`, so Node 22.13 or newer. The apps bundle a newer one. On an older Node everything else works and reading returns `browser_history_unavailable`.
+
 ## Lifetimes and cancellation
 
 Closing an app window leaves its native process and connection running. A durable native host can call `detach` when its UI closes or quits: completed connections continue, while unfinished approval and its runtime stop. Subsequent account synchronization and explicit Disconnect keep their existing authority and pause behavior. A new controller still requires fresh same-account verification before resuming saved state.

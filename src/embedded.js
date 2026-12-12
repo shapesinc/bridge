@@ -9,6 +9,7 @@ const { listAgents, inspectAgent } = require("./agents");
 const { openPersonalLogin } = require("./personal-login");
 const { createPersonalLoginManager } = require("./personal-codex");
 const { createAccountRevocation, validToken } = require("./account-revocation");
+const { createBrowserHistory } = require("./browser-history");
 
 const MESSAGES = Object.freeze({
   invalid_request: "This computer request is not supported.",
@@ -26,6 +27,7 @@ const MESSAGES = Object.freeze({
   not_connected: "Connect this computer before requesting permission.",
   agent_login_unavailable: "Install or update this provider's coding app, then try signing in again.",
   agent_login_failed: "Could not open provider sign-in. Try again.",
+  browser_history_unavailable: "Could not read Chrome history on this computer.",
 });
 function failure(code) { return Object.assign(new Error(MESSAGES[code]), { code }); }
 const identifier = (value) => typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
@@ -38,7 +40,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
   begin = beginPairing, poll = pollPairing, cancel = cancelPairing,
   runtime = createEmbeddedProcess(), api = DEFAULT_API, name = os.hostname(), now = Date.now,
   discoverPersonalAgents = listAgents, inspectPersonalAgent = inspectAgent, launchPersonalLogin = openPersonalLogin,
-  personalLogin = createPersonalLoginManager(),
+  personalLogin = createPersonalLoginManager(), history = createBrowserHistory(),
   revocations = createAccountRevocation({ read, write }), revocationPollMs = 250,
   readinessMs = 20000, sleep = (ms, signal) => new Promise((resolve, reject) => {
     const abort = () => { clearTimeout(timer); reject(failure("pairing_cancelled")); };
@@ -75,7 +77,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
   }
   function invalidate() { generation++; if (attempt) { attempt.cancelled = true; attempt.controller.abort(); } }
   function withdrawAuthority() {
-    account = null; completed = null; invalidate();
+    account = null; completed = null; history.clear(); invalidate();
     // Do not queue revocation behind pairing/readiness or a slow provider. The
     // serialized consumer still awaits this owned stop before acknowledging.
     void runtime.stop().catch(() => {});
@@ -328,6 +330,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     // A UI may leave its durable host without withdrawing an established
     // connection. Setup still belongs to that UI: invalidate immediately so a
     // queued begin or an in-flight approval cannot finish after it leaves.
+    history.clear();
     const pending = attempt;
     const saved = config();
     // Match cancellation's consent boundary: abandoning an enabled device's
@@ -359,6 +362,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     const changed = account?.userId !== next?.userId;
     const firstAccount = account === null;
     account = next;
+    if (changed || !next) history.clear();
     accountRevocation = revocation.revocationToken;
     // Logout, failed verification, switching accounts and device removal stop
     // automatic restart durably without changing the existing explicit reopen
@@ -405,7 +409,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
       write("permission-request", { permission }); return status();
     });
   }
-  function dispose() { closed = true; clearInterval(revocationTimer); account = null; invalidate(); return serial(suspend); }
+  function dispose() { closed = true; clearInterval(revocationTimer); account = null; history.clear(); invalidate(); return serial(suspend); }
   function lifecycleStatus() {
     // Wait behind startup and mutations. This contains no account identity,
     // credential, permission grant or online claim; only the owning host uses
@@ -447,9 +451,35 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     authorized(expectedUserId);
     return result;
   }
+  // The native host asks the person before forwarding any of these three. They
+  // need the verified account, but no connected computer: nothing here gives a
+  // chat access to this computer.
+  async function listBrowserProfiles({ expectedUserId }) {
+    if (!identifier(expectedUserId)) throw failure("invalid_request");
+    authorized(expectedUserId);
+    return { profiles: history.profiles() };
+  }
+  async function readBrowserHistory({ expectedUserId, profileId }) {
+    if (!identifier(expectedUserId) || typeof profileId !== "string" || !profileId || profileId.length > 128) throw failure("invalid_request");
+    authorized(expectedUserId);
+    try { return history.read(profileId); } catch { throw failure("browser_history_unavailable"); }
+  }
+  async function countBrowserDays({ expectedUserId, guesses }) {
+    if (!identifier(expectedUserId) || !Array.isArray(guesses) || guesses.length > 40) throw failure("invalid_request");
+    const list = (value) => value === undefined ? [] : value;
+    const wanted = guesses.map((guess) => ({ sites: list(guess?.sites), phrases: list(guess?.phrases) }));
+    if (wanted.some((guess) => ![guess.sites, guess.phrases].every((items) => Array.isArray(items) && items.length <= 50 && items.every((item) => typeof item === "string")))) throw failure("invalid_request");
+    authorized(expectedUserId);
+    const result = history.count(wanted);
+    if (!result) throw failure("browser_history_unavailable");
+    return result;
+  }
+  // The host calls this when the page that read the history is gone.
+  async function forgetBrowserHistory() { history.clear(); return { forgotten: true }; }
   return { status, beginConnect, completeConnect, cancelConnect, disconnect, detach, updateAccount, requestPermission,
     resumeSavedConnection, backgroundActive: () => runtime.running(), lifecycleStatus,
-    listPersonalAgents, openAgentLogin, cancelAgentLogin, dispose };
+    listPersonalAgents, openAgentLogin, cancelAgentLogin,
+    listBrowserProfiles, readBrowserHistory, countBrowserDays, forgetBrowserHistory, dispose };
 }
 
 module.exports = { createEmbeddedController, failure, MESSAGES };
