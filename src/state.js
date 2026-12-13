@@ -78,8 +78,7 @@ function windowsDirectoryAcl(dir) {
   finally { fs.rmSync(file, { force: true }); }
 }
 
-function ensureStateDir() {
-  const dir = stateDir();
+function ensureStateDir(dir = stateDir()) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (process.platform !== "win32") fs.chmodSync(dir, 0o700);
   // A command supervisor is started by a Bridge process that has just secured
@@ -101,9 +100,9 @@ function ensureStateDir() {
   return dir;
 }
 
-function readState(name, { maxBytes } = {}) {
+function readAt(directory, name, { maxBytes } = {}) {
   try {
-    const file = path.join(stateDir(), `${name}.json`);
+    const file = path.join(directory, `${name}.json`);
     if (maxBytes !== undefined) {
       const stat = fs.lstatSync(file);
       if (!stat.isFile() || stat.isSymbolicLink() || stat.size > maxBytes) throw new Error("Invalid private state file");
@@ -119,8 +118,8 @@ function readState(name, { maxBytes } = {}) {
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }
 
-function writeState(name, value, { durable = false } = {}) {
-  const destination = path.join(ensureStateDir(), `${name}.json`);
+function writeAt(directory, name, value, { durable = false } = {}) {
+  const destination = path.join(ensureStateDir(directory), `${name}.json`);
   const temporary = `${destination}.${process.pid}.tmp`;
   try {
     const fd = fs.openSync(temporary, "w", 0o600);
@@ -130,15 +129,38 @@ function writeState(name, value, { durable = false } = {}) {
     // Windows does not expose directory fsync through Node. File flush and
     // atomic replacement are still required; never report a failed write as saved.
     if (durable && process.platform !== "win32") {
-      const directory = fs.openSync(path.dirname(destination), "r");
-      try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
+      const fd = fs.openSync(path.dirname(destination), "r");
+      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     }
   } finally { fs.rmSync(temporary, { force: true }); }
   if (process.platform !== "win32") fs.chmodSync(destination, 0o600);
 }
 
-function removeState(name) {
-  fs.rmSync(path.join(stateDir(), `${name}.json`), { force: true });
+function removeAt(directory, name) {
+  fs.rmSync(path.join(directory, `${name}.json`), { force: true });
 }
 
-module.exports = { stateDir, ensureStateDir, readState, writeState, removeState, replaceStateFile, isPrivateWindowsAcl, windowsDirectoryAcl };
+// Embedded controllers can overlap across awaits. Never switch a process-wide
+// environment variable to choose the owner of an individual state operation.
+function stateForDirectory(directory) {
+  if (!path.isAbsolute(directory)) throw new Error("Expected an absolute state directory");
+  const key = (name) => {
+    if (typeof name !== "string" || !/^[A-Za-z0-9_-]+$/.test(name)) throw new Error("Invalid state key");
+    const profile = fs.lstatSync(directory, { throwIfNoEntry: false });
+    if (profile && !profile.isDirectory()) throw new Error("Invalid state directory");
+    const entry = fs.lstatSync(path.join(directory, `${name}.json`), { throwIfNoEntry: false });
+    if (entry && !entry.isFile()) throw new Error("Invalid private state file");
+    return name;
+  };
+  return {
+    read: (name, options) => readAt(directory, key(name), options),
+    write: (name, value, options) => writeAt(directory, key(name), value, options),
+    remove: (name) => removeAt(directory, key(name)),
+  };
+}
+
+function readState(name, options) { return readAt(stateDir(), name, options); }
+function writeState(name, value, options) { return writeAt(stateDir(), name, value, options); }
+function removeState(name) { return removeAt(stateDir(), name); }
+
+module.exports = { stateDir, ensureStateDir, stateForDirectory, readState, writeState, removeState, replaceStateFile, isPrivateWindowsAcl, windowsDirectoryAcl };
