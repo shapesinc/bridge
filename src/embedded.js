@@ -50,7 +50,14 @@ function createEmbeddedController({ read = readState, write = writeState, remove
   const cancelledIds = new Set();
   let queue = Promise.resolve();
   const serial = (operation) => { const result = queue.then(operation); queue = result.catch(() => {}); return result; };
-  const config = () => { const value = read("config"); if (value && value.mode !== "embedded") throw failure("invalid_request"); return value; };
+  const config = () => {
+    const value = read("config");
+    if (value && value.mode !== "embedded") throw failure("invalid_request");
+    // The child must see paused:false to probe a resumed device. A crash or
+    // interrupted retry before its first heartbeat must not commit that consent.
+    if (value?.resume_pending && (attempt?.public?.deviceId !== value.device_id || attempt.cancelled)) return { ...value, paused: true };
+    return value;
+  };
   const ownerMatches = (value) => Boolean(account && value?.owner_user_id === account.userId);
   const usable = (value) => ownerMatches(value) && account.deviceIds.has(value.device_id) && !value.revoked && value.api === api;
   const authorized = (userId) => { requireCurrentRevocation(); if (closed || !account) throw failure("account_unverified"); if (account.userId !== userId) throw failure("account_changed"); };
@@ -73,12 +80,21 @@ function createEmbeddedController({ read = readState, write = writeState, remove
       permissions: Object.fromEntries(PERMISSIONS.map((key) => [key, fresh && visible && permissionStates.has(receipt.permissions?.[key]) ? receipt.permissions[key] : "unknown"])),
       ...(error ? { error } : {}) };
   }
-  function invalidate() { generation++; if (attempt) { attempt.cancelled = true; attempt.controller.abort(); } }
+  function invalidate() {
+    generation++;
+    if (attempt) { attempt.cancelled = true; attempt.controller.abort(); }
+  }
   function withdrawAuthority() {
     account = null; completed = null; invalidate();
     // Do not queue revocation behind pairing/readiness or a slow provider. The
     // serialized consumer still awaits this owned stop before acknowledging.
     void runtime.stop().catch(() => {});
+  }
+  function disableStartup(saved) {
+    // A future, independently verified sign-in can restore an approved device.
+    // A missing device, pause or incomplete pairing never gains this right.
+    return { ...saved, resume_on_startup: false, resume_on_sign_in:
+      saved.resume_on_startup === true || saved.resume_on_sign_in === true };
   }
   function observeRevocation() {
     try {
@@ -87,7 +103,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
       if (receipt.pending || changed && account) {
         if (changed || account || attempt && !attempt.cancelled) withdrawAuthority();
         const saved = config();
-        if (saved?.resume_on_startup) write("config", { ...saved, resume_on_startup: false }, { durable: true });
+        if (saved?.resume_on_startup) write("config", disableStartup(saved), { durable: true });
       }
       observedRevocation = receipt.revocationToken;
       revocationFailure = null;
@@ -103,25 +119,30 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     if (receipt.pending || receipt.revocationToken !== accountRevocation) throw failure("account_changed");
     return receipt;
   }
+  async function clearOwnership() {
+    withdrawAuthority();
+    let persistenceError;
+    try {
+      const saved = config();
+      if (saved) write("config", disableStartup(saved), { durable: true });
+    } catch (error) { persistenceError = error; }
+    await suspend();
+    if (persistenceError) throw persistenceError;
+    // Re-read, rather than overwrite a fresh config with a captured copy.
+    const saved = config();
+    if (saved) write("config", disableStartup(saved), { durable: true });
+  }
+  function revoke() {
+    withdrawAuthority();
+    return serial(clearOwnership);
+  }
   async function consumeRevocation() {
     // A bounded batch leaves a racing newer clear pending. The live observer or
     // next request retries it; no stale proof can pass the exact token check.
     for (let count = 0; count < 4; count++) {
       const receipt = observeRevocation();
       if (!receipt.pending) return receipt;
-      const result = await revocations.consume(async () => {
-        withdrawAuthority();
-        let persistenceError;
-        try {
-          const saved = config();
-          if (saved) write("config", { ...saved, resume_on_startup: false }, { durable: true });
-        } catch (error) { persistenceError = error; }
-        await suspend();
-        if (persistenceError) throw persistenceError;
-        // Re-read, rather than overwrite a fresh config with a captured copy.
-        const saved = config();
-        if (saved) write("config", { ...saved, resume_on_startup: false }, { durable: true });
-      });
+      const result = await revocations.consume(clearOwnership);
       if (!result.pending) return result;
     }
     throw failure("account_changed");
@@ -133,8 +154,8 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     if (!pending) return;
     revocationWork = serial(consumeRevocation).catch(() => {}).finally(() => { revocationWork = null; });
   }
-  const revocationTimer = setInterval(observeInBackground, Math.max(25, Math.min(revocationPollMs, 1000)));
-  revocationTimer.unref?.();
+  const revocationTimer = revocationPollMs === null ? null : setInterval(observeInBackground, Math.max(25, Math.min(revocationPollMs, 1000)));
+  revocationTimer?.unref?.();
   function pairingCode(pending) {
     if (pending.device_code) return pending.device_code;
     const prefix = `sbd_${pending.deviceId}.`;
@@ -171,7 +192,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     try { requireCurrentRevocation(); }
     catch (error) { await runtime.stop(); throw error; }
   }
-  function resumeSavedConnection() {
+  function resumeSavedConnection(proof) {
     // Host lifecycle only, never an RPC or a substitute for a verified web
     // account. The daemon publishes its fresh endpoint only after the server
     // authenticates the existing device credential on heartbeat. An older
@@ -180,7 +201,10 @@ function createEmbeddedController({ read = readState, write = writeState, remove
       const revocation = await consumeRevocation();
       if (closed || account || read("embedded-pairing")) return;
       const saved = config();
-      if (!saved || saved.resume_on_startup !== true || saved.paused || saved.revoked || saved.api !== api ||
+      const signedIn = proof && proof.userId === saved?.owner_user_id &&
+        proof.revocationToken === revocation.revocationToken;
+      if (proof && !signedIn) return;
+      if (!saved || !(saved.resume_on_startup === true || signedIn && saved.resume_on_sign_in === true) || saved.paused || saved.revoked || saved.api !== api ||
           !identifier(saved.owner_user_id) || !identifier(saved.device_id) || typeof saved.device_token !== "string" || !deviceCredential.test(saved.device_token) ||
           !saved.device_token.startsWith(`sbd_${saved.device_id}.`)) return;
       if (!runtime.running()) {
@@ -188,9 +212,12 @@ function createEmbeddedController({ read = readState, write = writeState, remove
         await runtime.start();
         const latest = observeRevocation();
         if (latest.pending || latest.revocationToken !== revocation.revocationToken) {
-          await runtime.stop(); await consumeRevocation();
+          await runtime.stop(); await consumeRevocation(); return;
         }
       }
+      const current = config();
+      if (signedIn && current?.device_id === saved.device_id && !current.paused && !current.revoked &&
+          !current.resume_on_startup && runtime.running()) write("config", { ...current, resume_on_startup: true });
     });
   }
   function beginConnect({ attemptId, expectedUserId }) {
@@ -273,6 +300,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
       }
       current(value);
       saved = { ...saved, paused: false, revoked: false };
+      if (value.public.deviceId && !value.wasEnabled) saved.resume_pending = true;
       write("config", saved);
       try {
         await startSaved(saved); current(value);
@@ -291,7 +319,9 @@ function createEmbeddedController({ read = readState, write = writeState, remove
       }
       completed = { id: attemptId, deviceId: saved.device_id, pairing: read("embedded-pairing"), wasEnabled: value.wasEnabled === true };
       remove("embedded-pairing");
-      write("config", { ...config(), resume_on_startup: true });
+      const approved = { ...config(), resume_on_startup: true };
+      delete approved.resume_pending;
+      write("config", approved);
       attempt = null; lastError = null;
       return status();
     });
@@ -323,6 +353,10 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     const saved = config();
     if (saved) write("config", { ...saved, paused: true });
     return serial(async () => { await suspend(); lastError = null; return status(); });
+  }
+  function releaseAccount() {
+    account = null; completed = null;
+    return detach();
   }
   function detach() {
     // A UI may leave its durable host without withdrawing an established
@@ -371,7 +405,11 @@ function createEmbeddedController({ read = readState, write = writeState, remove
       // switching an already known account still cancels its runtime and jobs.
       adoptExisting = firstAccount && !attempt && runtime.running() && savedAccount?.resume_on_startup === true &&
         !savedAccount.paused && usable(savedAccount);
-      if (savedAccount?.resume_on_startup && !usable(savedAccount)) write("config", { ...savedAccount, resume_on_startup: false });
+      if ((savedAccount?.resume_on_startup || savedAccount?.resume_on_sign_in) && !usable(savedAccount)) {
+        const disabled = disableStartup(savedAccount);
+        if (ownerMatches(savedAccount)) disabled.resume_on_sign_in = false;
+        write("config", disabled, { durable: true });
+      }
     } catch (error) { persistenceError = error; }
     const attemptDevice = attempt?.public?.deviceId || attempt?.deviceId;
     const removedDuringAttempt = Boolean(account && attemptDevice && !account.deviceIds.has(attemptDevice));
@@ -448,7 +486,7 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     return result;
   }
   return { status, beginConnect, completeConnect, cancelConnect, disconnect, detach, updateAccount, requestPermission,
-    resumeSavedConnection, backgroundActive: () => runtime.running(), lifecycleStatus,
+    resumeSavedConnection, releaseAccount, revoke, backgroundActive: () => runtime.running(), lifecycleStatus,
     listPersonalAgents, openAgentLogin, cancelAgentLogin, dispose };
 }
 

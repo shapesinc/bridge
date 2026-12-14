@@ -15,7 +15,7 @@ function parseRequest(line, { allowLifecycle = false } = {}) {
     !(Object.hasOwn(METHODS, request.operation) || allowLifecycle && request.operation === "lifecycleStatus")) throw failure("invalid_request");
   const params = request.params ?? {};
   const keys = request.operation === "lifecycleStatus" ? [] : METHODS[request.operation];
-  const optional = request.operation === "updateAccount" ? ["revocationToken"] : [];
+  const optional = request.operation === "updateAccount" ? ["revocationToken", "signedInUserIds"] : [];
   if (!params || typeof params !== "object" || Array.isArray(params) || Object.keys(params).some((key) => !keys.includes(key) && !optional.includes(key)) || keys.some((key) => !Object.hasOwn(params, key))) throw failure("invalid_request");
   return { ...request, params };
 }

@@ -4,7 +4,8 @@
 // Only the signed host's private controller launches this child. Its ancestor
 // remains the native application; it never installs the standalone LaunchAgent.
 const path = require("node:path");
-const { ensureStateDir, readState, stateDir } = require("../src/state");
+const { ensureStateDir, readState, stateDir, stateForDirectory } = require("../src/state");
+const { lidAwake } = require("../src/lid-awake");
 const { runDaemon, enablePrivateLog } = require("../src/runtime");
 const { stopDescendants } = require("../src/embedded-children");
 const { requestPermissions } = require("../src/permissions");
@@ -12,9 +13,14 @@ const { spawn } = require("node:child_process");
 const { parentLifetime } = require("../src/embedded-lifetime");
 async function main() {
   const windows = process.platform === "win32" && process.env.SHAPES_BRIDGE_WINDOWS_SUPERVISED === "1";
-  if ((!windows && (typeof process.send !== "function" || !process.connected)) || !process.env.SHAPES_BRIDGE_HOME || readState("config")?.mode !== "embedded") throw new Error("Missing app-owned configuration");
+  const config = process.env.SHAPES_BRIDGE_HOME && readState("config");
+  if ((!windows && (typeof process.send !== "function" || !process.connected)) || config?.mode !== "embedded") throw new Error("Missing app-owned configuration");
   ensureStateDir();
-  if (windows) process.stdout.write(JSON.stringify({ pid: process.pid }) + "\n");
+  // Windows Job hosts relay only the startup handshake. On macOS the private
+  // IPC channel also supports an explicit request to retry a declined prompt.
+  if (windows) process.stdout.write(JSON.stringify({ pid: process.pid, keepAwake: !config.paused && !config.revoked && config.keep_awake !== false }) + "\n");
+  const notify = operation => { if (!windows && process.connected) process.send(operation, () => {}); };
+  const lidFactory = () => ({ start: () => notify("lid-start"), request: () => notify("lid-request"), stop() {} });
   enablePrivateLog();
   process.env.SHAPES_CODEX_JOB_DIR = path.join(stateDir(), "jobs");
   let stopping;
@@ -24,9 +30,16 @@ async function main() {
   const signal = () => { void cleanup().catch(() => {}); };
   process.on("SIGTERM", signal); process.on("SIGINT", signal);
   const parent = parentLifetime(process, { ...(windows ? { input: process.stdin } : {}) });
+  if (!windows) process.once("message", ({ lidDirectory }) => {
+    if (!lidDirectory) return;
+    const store = stateForDirectory(lidDirectory);
+    parent.signal.addEventListener("abort", () => {
+      lidAwake({ read: () => store.read("lid-awake") || {}, write: value => store.write("lid-awake", value) }).stop();
+    }, { once: true });
+  });
   parent.signal.addEventListener("abort", signal, { once: true });
   try {
-    await runDaemon({ signal: parent.signal, disableStartup() {}, requestNativePermissions: (options) => requestPermissions({ ...options,
+    await runDaemon({ signal: parent.signal, lidFactory, disableStartup() {}, requestNativePermissions: (options) => requestPermissions({ ...options,
       // An unanswered prompt belongs to this app lifetime too.
       spawnProcess: (file, args, settings) => spawn(file, args, { ...settings, detached: false }) }) });
   } finally {

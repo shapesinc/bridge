@@ -3,7 +3,7 @@
 
 const path = require("node:path");
 const { ensureStateDir } = require("../src/state");
-const { createEmbeddedController } = require("../src/embedded");
+const { createEmbeddedAccounts } = require("../src/embedded-accounts");
 const { serveEmbeddedProtocol } = require("../src/embedded-protocol");
 const { embeddedApiOrigin } = require("../src/embedded-config");
 
@@ -14,7 +14,7 @@ try { api = embeddedApiOrigin(process.env.SHAPES_BRIDGE_API); }
 catch { process.exit(1); }
 if (!process.env.SHAPES_BRIDGE_HOME || !path.isAbsolute(process.env.SHAPES_BRIDGE_HOME)) process.exit(1);
 ensureStateDir();
-const controller = createEmbeddedController({ api });
+const controller = createEmbeddedAccounts({ api });
 const startup = controller.resumeSavedConnection();
 const protocol = serveEmbeddedProtocol({ input: process.stdin, output: process.stdout,
   controller, allowLifecycle: true, onClose: (code) => process.exit(code) });
