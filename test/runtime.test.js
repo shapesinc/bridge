@@ -49,69 +49,138 @@ function dependencies() {
 // seconds per heartbeat. setImmediate still lets pending promise work settle.
 function clock(t) {
   const pending = [];
+  let elapsed = 0;
   t.mock.method(global, "setTimeout", (callback, delay) => {
     const timer = { callback, delay }; pending.push(timer); return timer;
   });
   t.mock.method(global, "clearTimeout", (timer) => { if (timer) timer.canceled = true; });
   return {
+    now: () => elapsed,
     settle: () => new Promise(setImmediate),
     next() {
       const timer = pending.find((entry) => !entry.canceled && !entry.fired);
       assert.ok(timer, "daemon should be waiting for its next attempt");
       timer.fired = true;
+      elapsed += timer.delay;
       timer.callback();
       return timer.delay;
     },
   };
 }
 
-test("three authenticated endpoint failures replace a live tunnel without replaying work", async (t) => fixture(async (abort) => {
+test("three endpoint failures replace an established tunnel and its replacement gets its own warmup", async (t) => fixture(async (abort) => {
   const timer = clock(t), mock = dependencies();
-  let calls = 0;
-  const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, signal: abort.signal,
-    request: async (_api, route) => {
-      if (route !== "/devices/heartbeat") return {};
-      calls++;
-      if (calls <= 3) throw Object.assign(new Error("endpoint not ready"), { status: 409 });
+  const heartbeats = [], offline = [];
+  // A short healthy interval makes the first tunnel fail while still new.
+  const running = runDaemon({ ...mock.options, heartbeatMs: 4000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
+    request: async (_api, route, body) => {
+      if (route === "/devices/offline") { offline.push(body); return {}; }
+      heartbeats.push(body);
+      if (heartbeats.length > 1 && heartbeats.length < 8) throw Object.assign(new Error("endpoint not ready"), { status: 409 });
       return {};
     },
   });
   try {
     await timer.settle();
-    timer.next(); await timer.settle();
-    timer.next(); await timer.settle();
-    assert.equal(readState("status").connection, "reconnecting");
+    assert.equal(readState("status").connection, "connected");
+    for (const delay of [4000, 1000, 2000]) {
+      assert.equal(timer.next(), delay);
+      await timer.settle();
+    }
     timer.next(); await timer.settle();
     assert.equal(mock.tunnels.length, 2);
     assert.equal(mock.tunnels[0].child.exitCode, 0);
+    for (const delay of [1000, 2000, 4000]) {
+      assert.equal(readState("status").connection, "reconnecting");
+      assert.equal(timer.next(), delay);
+      await timer.settle();
+    }
     assert.equal(readState("status").connection, "connected");
-    assert.equal(calls, 4);
+    assert.equal(mock.tunnels.length, 2);
+    assert.equal(heartbeats.length, 8);
+    assert.ok(heartbeats.slice(4).every(body => body.bridge_url === mock.tunnels[1].url));
   } finally { abort.abort(); await running; }
+  assert.deepEqual(offline, [{ bridge_url: mock.tunnels[1].url, token: heartbeats[7].token }]);
 }));
 
-test("endpoint warmup retries promptly, then successful heartbeats keep their normal cadence", async (t) => fixture(async (abort) => {
-  const timer = clock(t), mock = dependencies(), heartbeats = [];
-  const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, signal: abort.signal,
-    request: async (_api, route, body, token) => {
-      if (route !== "/devices/heartbeat") return {};
-      heartbeats.push({ body, token });
-      if (heartbeats.length === 1) throw Object.assign(new Error("endpoint not reachable yet"), { status: 409 });
-      return {};
+// With fast probes, the first heartbeat after two minutes lands at 121s.
+const warmupWaits = [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000];
+for (const waits of [[1000], warmupWaits.slice(0, 6), warmupWaits]) {
+  test(`a fresh tunnel recovers after ${waits.length} warmup retries and resumes normal cadence`, async (t) => fixture(async (abort) => {
+    const timer = clock(t), mock = dependencies(), heartbeats = [];
+    const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
+      request: async (_api, route, body, token) => {
+        if (route !== "/devices/heartbeat") return {};
+        heartbeats.push({ body, token });
+        if (heartbeats.length <= waits.length) throw Object.assign(new Error("warming up"), { status: 409 });
+        return {};
+      },
+    });
+    try {
+      await timer.settle();
+      for (const delay of waits) {
+        assert.equal(readState("status").connection, "reconnecting");
+        assert.equal(timer.next(), delay);
+        await timer.settle();
+      }
+      assert.equal(readState("status").connection, "connected");
+      assert.equal(mock.tunnels.length, 1);
+      assert.deepEqual(heartbeats, Array(waits.length + 1).fill(heartbeats[0]));
+      assert.equal(timer.next(), 30000);
+      await timer.settle();
+      assert.equal(heartbeats.length, waits.length + 2);
+    } finally { abort.abort(); await running; }
+  }));
+}
+
+// A service error at 91s resets the endpoint failure count even as warmup ends.
+for (const failures of [Array(9).fill(409), [...Array(7).fill(409), 503, 409, 409, 409]]) {
+  test(`a dead new tunnel rotates after warmup and three consecutive endpoint failures (${failures})`, async (t) => fixture(async (abort) => {
+    const timer = clock(t), mock = dependencies(), attempts = [];
+    const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
+      request: async (_api, route, body) => {
+        if (route !== "/devices/heartbeat") return {};
+        const status = failures[attempts.length];
+        attempts.push(body.bridge_url);
+        if (status) throw Object.assign(new Error("unavailable"), { status });
+        return {};
+      },
+    });
+    try {
+      await timer.settle();
+      for (let i = 0; i < failures.length; i++) {
+        assert.equal(mock.tunnels.length, 1);
+        assert.equal(readState("status").connection, "reconnecting");
+        timer.next(); await timer.settle();
+      }
+      assert.equal(mock.tunnels.length, 2);
+      assert.equal(mock.tunnels[0].child.exitCode, 0);
+      assert.deepEqual(attempts, [...failures.map(() => mock.tunnels[0].url), mock.tunnels[1].url]);
+      assert.equal(readState("status").connection, "connected");
+    } finally { abort.abort(); await running; }
+  }));
+}
+
+test("cancelling warmup closes the original tunnel without registering, revoking or retrying", async (t) => fixture(async (abort) => {
+  const timer = clock(t), mock = dependencies(), routes = [], saved = readState("config");
+  const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
+    request: async (_api, route) => {
+      routes.push(route);
+      throw Object.assign(new Error("warming up"), { status: 409 });
     },
   });
   try {
     await timer.settle();
+    for (let i = 0; i < 6; i++) { timer.next(); await timer.settle(); }
     assert.equal(readState("status").connection, "reconnecting");
-    assert.equal(timer.next(), 1000);
-    await timer.settle();
-    assert.equal(heartbeats.length, 2);
-    assert.equal(readState("status").connection, "connected");
-    assert.deepEqual(heartbeats[1], heartbeats[0]);
-    assert.equal(timer.next(), 30000);
-    await timer.settle();
-    assert.equal(heartbeats.length, 3);
-    assert.equal(mock.tunnels.length, 1);
   } finally { abort.abort(); await running; }
+  assert.deepEqual(routes, Array(7).fill("/devices/heartbeat"));
+  assert.equal(mock.tunnels.length, 1);
+  assert.equal(mock.tunnels[0].child.exitCode, 0);
+  assert.equal(mock.closed(), true);
+  assert.equal(mock.awakeStopped(), true);
+  assert.equal(readState("status").connection, "offline");
+  assert.deepEqual(readState("config"), saved);
 }));
 
 test("recovery backoff is bounded, resets after success, and starts fresh for a replacement tunnel", async (t) => fixture(async (abort) => {
@@ -178,14 +247,14 @@ test("localhost heartbeat warmup and cancellation use the real HTTP transport", 
     }
     assert.equal(request.url, "/bridge/devices/heartbeat");
     heartbeats.push(value);
-    if (heartbeats.length === 3) {
+    if (heartbeats.length === 6) {
       // Preserve cleanup even if the server accepts a heartbeat but the
       // person's disconnect arrives before its response reaches the daemon.
       pendingResponse = response;
       observedPending();
       return;
     }
-    response.writeHead(heartbeats.length === 1 ? 409 : 200, { "content-type": "application/json" }).end("{}");
+    response.writeHead(heartbeats.length <= 4 ? 409 : 200, { "content-type": "application/json" }).end("{}");
   });
   await new Promise((resolve) => api.listen(0, "127.0.0.1", resolve));
   writeState("config", { ...readState("config"), api: `http://127.0.0.1:${api.address().port}` });
@@ -195,8 +264,9 @@ test("localhost heartbeat warmup and cancellation use the real HTTP transport", 
     await Promise.race([pending, new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error("heartbeat did not recover")), 2000); })]);
     clearTimeout(deadline);
     assert.equal(readState("status").connection, "connected");
-    assert.equal(heartbeats.length, 3);
-    assert.deepEqual(heartbeats[1], heartbeats[0]);
+    assert.equal(heartbeats.length, 6);
+    assert.deepEqual(heartbeats, Array(6).fill(heartbeats[0]));
+    assert.equal(mock.tunnels.length, 1);
     assert.equal(heartbeats[0].authorization, "Bearer saved-identity");
     const stopped = new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error("disconnect did not finish after heartbeat receipt")), 1000); });
     abort.abort();
@@ -204,7 +274,7 @@ test("localhost heartbeat warmup and cancellation use the real HTTP transport", 
     assert.equal(mock.awakeStopped(), true);
     pendingResponse.writeHead(200, { "content-type": "application/json" }).end("{}");
     await Promise.race([running, stopped]);
-    assert.equal(heartbeats.length, 3);
+    assert.equal(heartbeats.length, 6);
     assert.equal(offline.length, 1);
     assert.deepEqual(offline[0].body, { bridge_url: heartbeats[1].body.bridge_url, token: heartbeats[1].body.token });
     assert.equal(readState("status").connection, "offline");

@@ -69,8 +69,12 @@ command, status poll or `shapes-bridge status` clears it; nothing has to be
 run by hand, and no earlier command can leave a computer refusing commands. The receipt keeps its unknown outcome and the command never
 reruns. `shapes-bridge acknowledge-command` still exists and does the same
 release on request. There is no remote acknowledgement endpoint.
-The public tunnel is reverified on every heartbeat; three endpoint failures
-replace the tunnel without pairing again or replaying commands. Windows CI
+The public tunnel is reverified on every heartbeat. Each new tunnel gets
+two minutes for its address to become reachable. Bridge keeps checking it
+with retry delays of 1, 2, 4, 8, 16 and then 30 seconds. The first successful
+check ends warmup immediately. If a check fails after warmup and at least
+three consecutive checks have failed to reach the endpoint, Bridge replaces
+the tunnel without pairing again or replaying commands. Windows CI
 tests actual Task Scheduler registration, script execution and cancellation.
 
 Keep-awake is enabled by default and can be disabled at setup with `--no-awake`.
