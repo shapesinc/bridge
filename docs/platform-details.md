@@ -69,8 +69,18 @@ command, status poll or `shapes-bridge status` clears it; nothing has to be
 run by hand, and no earlier command can leave a computer refusing commands. The receipt keeps its unknown outcome and the command never
 reruns. `shapes-bridge acknowledge-command` still exists and does the same
 release on request. There is no remote acknowledgement endpoint.
-The public tunnel is reverified on every heartbeat; three endpoint failures
-replace the tunnel without pairing again or replaying commands. Windows CI
+The public tunnel is reverified on every heartbeat. DNS can take several
+minutes to publish a new address. Bridge checks immediately, then waits
+1, 2, 4, 8, 16 and finally 30 seconds between checks. A new tunnel gets
+30 minutes to become reachable while its process stays alive. If that
+warmup expires without success, subsequent addresses get up to an hour
+each. The first successful check ends warmup immediately and restores
+the 30-minute allowance for the next tunnel. Launch failures, early process
+exits and outages on a verified tunnel do not extend this allowance.
+
+Cancellation or revocation ends the wait. Once warmup ends, three consecutive
+endpoint failures trigger replacement without pairing again or replaying
+commands. Endpoint failures during warmup count toward that total. Windows CI
 tests actual Task Scheduler registration, script execution and cancellation.
 
 Keep-awake is enabled by default and can be disabled at setup with `--no-awake`.
