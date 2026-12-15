@@ -12,7 +12,7 @@ const { lidAwake } = require("./lid-awake");
 const { getPermissions, requestPermissions } = require("./permissions");
 const { disableStartup: disableStartupService } = require("./service");
 
-const TUNNEL_WARMUP_MS = 120000;
+const TUNNEL_WARMUP_MS = 15 * 60 * 1000;
 
 function enablePrivateLog() {
   const file = path.join(stateDir(), "service.log");

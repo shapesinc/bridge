@@ -103,39 +103,41 @@ test("three endpoint failures replace an established tunnel and its replacement 
   assert.deepEqual(offline, [{ bridge_url: mock.tunnels[1].url, token: heartbeats[7].token }]);
 }));
 
-// With fast probes, the first heartbeat after two minutes lands at 121s.
-const warmupWaits = [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000];
-for (const waits of [[1000], warmupWaits.slice(0, 6), warmupWaits]) {
-  test(`a fresh tunnel recovers after ${waits.length} warmup retries and resumes normal cadence`, async (t) => fixture(async (abort) => {
+// With immediate responses the probes land at 0, 1, 3, 7, 15, 31, 61, ... 901s.
+const warmupWaits = [1000, 2000, 4000, 8000, 16000, ...Array(29).fill(30000)];
+for (const readyAt of [1, 60, 120, 240, 510, 900]) {
+  test(`a fresh tunnel reachable after ${readyAt}s recovers on the next heartbeat`, async (t) => fixture(async (abort) => {
     const timer = clock(t), mock = dependencies(), heartbeats = [];
     const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
       request: async (_api, route, body, token) => {
         if (route !== "/devices/heartbeat") return {};
         heartbeats.push({ body, token });
-        if (heartbeats.length <= waits.length) throw Object.assign(new Error("warming up"), { status: 409 });
+        if (timer.now() < readyAt * 1000) throw Object.assign(new Error("warming up"), { status: 409 });
         return {};
       },
     });
     try {
       await timer.settle();
-      for (const delay of waits) {
+      let waits = 0;
+      while (timer.now() < readyAt * 1000) {
         assert.equal(readState("status").connection, "reconnecting");
-        assert.equal(timer.next(), delay);
+        assert.equal(timer.next(), warmupWaits[waits++]);
         await timer.settle();
       }
       assert.equal(readState("status").connection, "connected");
       assert.equal(mock.tunnels.length, 1);
-      assert.deepEqual(heartbeats, Array(waits.length + 1).fill(heartbeats[0]));
+      assert.deepEqual(heartbeats, Array(waits + 1).fill(heartbeats[0]));
       assert.equal(timer.next(), 30000);
       await timer.settle();
-      assert.equal(heartbeats.length, waits.length + 2);
+      assert.equal(heartbeats.length, waits + 2);
     } finally { abort.abort(); await running; }
   }));
 }
 
-// A service error at 91s resets the endpoint failure count even as warmup ends.
-for (const failures of [Array(9).fill(409), [...Array(7).fill(409), 503, 409, 409, 409]]) {
-  test(`a dead new tunnel rotates after warmup and three consecutive endpoint failures (${failures})`, async (t) => fixture(async (abort) => {
+// A service error at 871s resets the endpoint failure count even as warmup ends.
+for (const interrupted of [false, true]) {
+  const failures = interrupted ? [...Array(33).fill(409), 503, 409, 409, 409] : Array(35).fill(409);
+  test(`a dead new tunnel rotates at ${interrupted ? 961 : 901}s after warmup and consecutive endpoint failures`, async (t) => fixture(async (abort) => {
     const timer = clock(t), mock = dependencies(), attempts = [];
     const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
       request: async (_api, route, body) => {
@@ -151,6 +153,7 @@ for (const failures of [Array(9).fill(409), [...Array(7).fill(409), 503, 409, 40
       for (let i = 0; i < failures.length; i++) {
         assert.equal(mock.tunnels.length, 1);
         assert.equal(readState("status").connection, "reconnecting");
+        if (i === failures.length - 1) assert.equal(timer.now(), interrupted ? 961000 : 901000);
         timer.next(); await timer.settle();
       }
       assert.equal(mock.tunnels.length, 2);
@@ -182,6 +185,41 @@ test("cancelling warmup closes the original tunnel without registering, revoking
   assert.equal(readState("status").connection, "offline");
   assert.deepEqual(readState("config"), saved);
 }));
+
+for (const event of ["exit", "revocation"]) {
+  test(`tunnel warmup stops immediately on ${event}`, async (t) => fixture(async (abort) => {
+    const timer = clock(t), mock = dependencies();
+    let revoked = false, disabled = 0;
+    const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
+      disableStartup: () => { disabled++; },
+      request: async (_api, route) => {
+        if (route !== "/devices/heartbeat" || mock.tunnels.length > 1) return {};
+        throw Object.assign(new Error("unavailable"), { status: revoked ? 401 : 409 });
+      },
+    });
+    try {
+      await timer.settle();
+      while (timer.now() < 240000) { timer.next(); await timer.settle(); }
+      assert.equal(mock.tunnels.length, 1);
+      if (event === "exit") {
+        mock.tunnels[0].child.kill();
+        await timer.settle();
+        assert.ok(timer.next() < 2000);
+        await timer.settle();
+        assert.equal(mock.tunnels.length, 2);
+        assert.equal(readState("status").connection, "connected");
+      } else {
+        revoked = true;
+        timer.next(); await timer.settle();
+        assert.equal(readState("status").connection, "revoked");
+        assert.equal(readState("config").revoked, true);
+        assert.equal(disabled, 1);
+        assert.equal(mock.tunnels.length, 1);
+        assert.equal(mock.tunnels[0].child.exitCode, 0);
+      }
+    } finally { abort.abort(); await running; }
+  }));
+}
 
 test("recovery backoff is bounded, resets after success, and starts fresh for a replacement tunnel", async (t) => fixture(async (abort) => {
   const timer = clock(t), mock = dependencies();
