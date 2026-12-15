@@ -93,7 +93,7 @@ function ensureStateDir(dir = stateDir()) {
     // store timed each other out. An already private directory is left alone.
     if (!isPrivateWindowsAcl(windowsDirectoryAcl(dir), sid)) {
       const secured = windowsTool("icacls.exe", [dir, "/inheritance:r", "/grant:r", `*${sid}:(OI)(CI)F`, `*${SYSTEM_SID}:(OI)(CI)F`]);
-      if (secured.status !== 0) throw Object.assign(new Error("Could not make the shapes.inc Bridge directory private. Choose a directory owned by your Windows account."), { code: "STATE_PERMISSIONS_UNAVAILABLE" });
+      if (secured.status !== 0) throw Object.assign(new Error("Could not make the shapesSI Bridge directory private. Choose a directory owned by your Windows account."), { code: "STATE_PERMISSIONS_UNAVAILABLE" });
     }
     securedWindowsDirectories.add(dir);
   }

@@ -124,7 +124,7 @@ function serviceDefinition({ platform = process.platform, home = os.homedir(), d
 function command(binary, args, { optional = false } = {}) {
   const result = spawnSync(binary, args, { encoding: "utf8", windowsHide: true });
   if (!optional && (result.error || result.status !== 0)) {
-    throw new Error(`${binary} could not configure the shapes.inc background service: ${(result.error?.message || result.stderr || result.stdout || "unknown error").trim()}`);
+    throw new Error(`${binary} could not configure the shapesSI background service: ${(result.error?.message || result.stderr || result.stdout || "unknown error").trim()}`);
   }
   return result;
 }
@@ -205,14 +205,14 @@ function installBundledMacApp(bundle = path.resolve(__dirname, "../../..")) {
   const verified = spawnSync("codesign", ["--verify", "--deep", "--strict", app], { encoding: "utf8" });
   const info = signedAppInfo(app);
   if (verified.status !== 0 || info.identifier !== LABEL || info.team !== TEAM_ID || !info.authority) {
-    throw new Error("The built-in computer connection could not be verified. Reinstall shapes.inc.");
+    throw new Error("The built-in computer connection could not be verified. Reinstall shapesSI.");
   }
   const paths = runtimePaths(ensureStateDir());
   const bundledVersion = JSON.parse(fs.readFileSync(path.join(app, "Contents/Resources/runtime/package.json"), "utf8")).version;
   if (fs.existsSync(paths.cli)) {
     const installedVersion = JSON.parse(fs.readFileSync(path.join(paths.runtime, "package.json"), "utf8")).version;
     if (compareVersions(installedVersion, bundledVersion) > 0) {
-      throw new Error("A newer computer connection is installed. Update shapes.inc before reconnecting.");
+      throw new Error("A newer computer connection is installed. Update shapesSI before reconnecting.");
     }
   }
   stopService();
@@ -264,7 +264,7 @@ async function installSignedMacApp(paths, { url = SIGNED_APP_URL, download = req
     const verified = spawnSync("codesign", ["--verify", "--deep", "--strict", bundle], { encoding: "utf8" });
     if (verified.status !== 0) throw new Error("its signature did not verify");
     const info = signedAppInfo(bundle);
-    if (info.identifier !== LABEL || info.team !== TEAM_ID || !info.authority) throw new Error("it was not signed by shapes.inc");
+    if (info.identifier !== LABEL || info.team !== TEAM_ID || !info.authority) throw new Error("it was not signed by shapesSI");
     const version = JSON.parse(fs.readFileSync(path.join(bundle, "Contents", "Resources", "runtime", "package.json"), "utf8")).version;
     if (compareVersions(version, minimumVersion) < 0) throw new Error(`it is version ${version}, older than this installer (${minimumVersion})`);
     const staging = `${paths.app}.staging`;
@@ -282,8 +282,8 @@ async function copyRuntime(source = path.resolve(__dirname, ".."), { localApp = 
     fs.mkdirSync(path.dirname(paths.app), { recursive: true });
     let installed = false;
     if (!localApp) {
-      try { const { version } = await installSignedMacApp(paths); installed = true; log(`Installed the signed shapes.inc Bridge ${version}.`); }
-      catch (error) { log(`Could not install the signed shapes.inc Bridge app (${error.message}). Installing a locally built copy; macOS will list it as an unidentified developer.`); }
+      try { const { version } = await installSignedMacApp(paths); installed = true; log(`Installed the signed shapesSI Bridge ${version}.`); }
+      catch (error) { log(`Could not install the signed shapesSI Bridge app (${error.message}). Installing a locally built copy; macOS will list it as an unidentified developer.`); }
     }
     if (!installed) buildMacApp(path.resolve(source) === path.resolve(paths.runtime) ? paths.runtime : source, paths);
     if (path.resolve(paths.legacyRuntime) !== path.resolve(paths.runtime)) fs.rmSync(paths.legacyRuntime, { recursive: true, force: true });
@@ -311,7 +311,7 @@ function assertServiceOwner(definition = serviceDefinition()) {
   const accepted = [paths.appExecutable, paths.cli, paths.legacyRuntime && path.join(paths.legacyRuntime, "bin", "cli.js")].filter(Boolean)
     .map((cli) => process.platform === "linux" ? unitCommandQuote(cli) : xml(cli));
   if (!accepted.some((expected) => current.includes(expected))) {
-    throw new Error("Another shapes.inc Bridge installation owns this background service. Pause or uninstall that installation before using a different --state-dir.");
+    throw new Error("Another shapesSI Bridge installation owns this background service. Pause or uninstall that installation before using a different --state-dir.");
   }
 }
 

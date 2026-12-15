@@ -33,7 +33,7 @@ function extractArchive(archive, into) {
   if (result.error || result.status !== 0) throw new Error(`The update archive could not be extracted: ${(result.error?.message || result.stderr || "tar failed").trim()}`);
   const folders = fs.readdirSync(into, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(into, entry.name));
   const source = folders.find((folder) => fs.existsSync(path.join(folder, "bin", "cli.js")) && fs.existsSync(path.join(folder, "package.json")));
-  if (!source) throw new Error("The update archive does not contain shapes.inc Bridge.");
+  if (!source) throw new Error("The update archive does not contain shapesSI Bridge.");
   return source;
 }
 

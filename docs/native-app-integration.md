@@ -1,6 +1,6 @@
 # Native app integration
 
-How the shapes.inc desktop apps drive Bridge. Moved from the README; the full app-owned contract is in [embedded-native-control.md](embedded-native-control.md).
+How the shapesSI desktop apps drive Bridge. Moved from the README; the full app-owned contract is in [embedded-native-control.md](embedded-native-control.md).
 
 `src/desktop.js` exposes independent `connect`, `status`, `pause`, `permissions`
 and `dispose` contracts. `bin/desktop.js` exposes the first four as fixed newline

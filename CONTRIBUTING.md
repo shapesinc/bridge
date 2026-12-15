@@ -1,6 +1,6 @@
-# Contributing to shapes.inc Bridge
+# Contributing to shapesSI Bridge
 
-Thanks for helping. Bridge is open source, and shapes.inc also ships it inside
+Thanks for helping. Bridge is open source, and shapesSI also ships it inside
 its Mac and Windows apps, so every fix here reaches people using the apps too.
 
 ## What we'd love help with
@@ -16,8 +16,8 @@ its Mac and Windows apps, so every fix here reaches people using the apps too.
   vulnerabilities privately (see [SECURITY.md](SECURITY.md)).
 - **Docs and install fixes** for edge cases you hit.
 
-The shapes.inc account and pairing protocol, credits and funding, and backend
-behavior are maintained by the shapes.inc team. Open an issue before working on
+The shapesSI account and pairing protocol, credits and funding, and backend
+behavior are maintained by the shapesSI team. Open an issue before working on
 changes in those areas so we can agree on the approach first.
 
 ## Getting started

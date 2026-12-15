@@ -2,7 +2,7 @@
 
 Moved from the README. See also [AGENTS.md](../AGENTS.md#standalone-and-native-releases-are-separate).
 
-The standalone Bridge release and the shapes.inc native-app release are separate
+The standalone Bridge release and the shapesSI native-app release are separate
 deliverables. Merging Bridge or publishing a native app does **not** publish the
 standalone GitHub asset. This repository currently automates CI only, with no
 automatic release workflow or npm-registry publication contract. Source installs

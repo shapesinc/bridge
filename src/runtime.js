@@ -133,7 +133,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
             } catch (error) {
               if (error.status === 401) {
                 writeState("config", { ...config, revoked: true });
-                connection = "revoked"; lastError = "This computer was removed from shapes.inc. Run install to reconnect."; status();
+                connection = "revoked"; lastError = "This computer was removed from shapesSI. Run install to reconnect."; status();
                 log(lastError);
                 tunnel.child.kill(); server.closeAllConnections?.(); server.close(); awake.stop(); lid?.stop();
                 // Stop relaunching at sign-in: the account must pair this computer again.
@@ -151,7 +151,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
                 throw new Error("The public computer endpoint stayed unreachable; replacing the secure tunnel.");
               }
               connection = "reconnecting"; lastError = error.message; status();
-              log("Waiting for shapes.inc; retrying automatically.");
+              log("Waiting for shapesSI; retrying automatically.");
               // The tunnel URL can exist before its public endpoint is ready.
               // Retry startup and recovery promptly, then back off to the
               // regular cadence during a sustained outage. Success resets it.

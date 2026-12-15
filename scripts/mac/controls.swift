@@ -6,7 +6,7 @@ final class BridgeControls: NSObject, NSApplicationDelegate {
     private var window: NSWindow!
     private let heading = NSTextField(labelWithString: "Computer connection")
     private let detail = NSTextField(wrappingLabelWithString: "Checking connection…")
-    private let approval = NSButton(title: "Approve in shapes.inc", target: nil, action: nil)
+    private let approval = NSButton(title: "Approve in shapesSI", target: nil, action: nil)
     private let connect = NSButton(title: "Connect", target: nil, action: nil)
     private let pause = NSButton(title: "Disconnect", target: nil, action: nil)
     private let permissions = NSButton(title: "Computer permissions…", target: nil, action: nil)
@@ -102,7 +102,7 @@ final class BridgeControls: NSObject, NSApplicationDelegate {
             process = task
             timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.send("status") }
         } catch {
-            detail.stringValue = "The built-in computer connection is unavailable. Reinstall shapes.inc."
+            detail.stringValue = "The built-in computer connection is unavailable. Reinstall shapesSI."
         }
     }
 
@@ -129,13 +129,13 @@ final class BridgeControls: NSObject, NSApplicationDelegate {
         permissions.isEnabled = ["connected", "connecting", "reconnecting"].contains(state)
         let text: String
         switch state {
-        case "pairing": text = pairing.map { "Approve this computer with code \($0["code"] ?? "") in shapes.inc. You choose which chats can use it." } ?? "Starting computer approval…"
+        case "pairing": text = pairing.map { "Approve this computer with code \($0["code"] ?? "") in shapesSI. You choose which chats can use it." } ?? "Starting computer approval…"
         case "connected": text = "Connected. Only chats you allow can use this computer. The connection stays on when you close this window."
         case "starting", "connecting", "reconnecting": text = "Connecting… The connection retries automatically. You can disconnect at any time."
         case "paused": text = "Disconnected. This computer stays disconnected after restart. Connect when you want to use it again."
         case "disconnect_failed": text = "The computer connection is still running. Disconnect again to stop access."
         case "revoked": text = "This computer was removed from your account. Connect to approve it again."
-        default: text = "Connect your computer to shapes.inc, then choose which chats can use it. Connection starts at sign-in until you disconnect."
+        default: text = "Connect your computer to shapesSI, then choose which chats can use it. Connection starts at sign-in until you disconnect."
         }
         let error = status["error"] as? String
         detail.stringValue = text + (error.map { "\n\n\($0)" } ?? "")

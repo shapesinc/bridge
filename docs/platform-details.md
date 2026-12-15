@@ -9,7 +9,7 @@ Bridge already listed so it only has to be turned on. The installer shows the
 checklist and waits until everything is allowed (Enter skips; `--no-permissions`
 skips the pass). `permissions` repeats it any time. Grant access to the
 installed **shapes.inc Bridge** app for the standalone installation. The native
-shapes.inc app instead runs its embedded Bridge under **ComputerConnectionHost**:
+shapesSI app instead runs its embedded Bridge under **ComputerConnectionHost**:
 enable that item under Privacy & Security → Accessibility. The native setup's
 **Show app in Finder** action reveals the exact bundled app if it must be added
 to the list. Approving the standalone Bridge does not approve the embedded host.

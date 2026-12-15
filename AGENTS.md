@@ -2,14 +2,14 @@
 
 ## This is a public open-source repo
 
-shapes.inc Bridge is open source (MIT), and shapes.inc also ships it inside its Mac and Windows apps. Everything committed here, including docs, comments, test fixtures, commit messages and PR descriptions, is public. Write it for an outside contributor.
+shapesSI Bridge is open source (MIT), and shapesSI also ships it inside its Mac and Windows apps. Everything committed here, including docs, comments, test fixtures, commit messages and PR descriptions, is public. Write it for an outside contributor.
 
 Never commit:
 
 - secrets, tokens, real device credentials, or real user, account or chat data (fixtures must be synthetic)
 - backend model names, gateway limits, provider pricing, credit or revenue figures
 - $/day cost projections, traffic numbers or eval spend
-- commit SHAs, build numbers or links from private shapes.inc repos, internal dashboards, or prod data
+- commit SHAs, build numbers or links from private shapesSI repos, internal dashboards, or prod data
 - QA run logs, GO/NO-GO release gates, or acceptance status for unreleased builds
 - names, personal machine paths or emails of team members or users
 
@@ -24,7 +24,7 @@ Put those in the private repo instead: `shapesinc/app` under `architecture/bridg
 
 ## Standalone and native releases are separate
 
-- A Bridge merge or a shapes.inc native-app release does **not** publish the standalone Bridge GitHub asset. This repo currently automates CI only; there is no automatic release workflow or npm-registry publication contract.
+- A Bridge merge or a shapesSI native-app release does **not** publish the standalone Bridge GitHub asset. This repo currently automates CI only; there is no automatic release workflow or npm-registry publication contract.
 - Source installs and updates fetch `main`; macOS signed installs fetch GitHub's **latest** `shapes.inc-Bridge-macos.zip`. A passing PR or a release tag alone does not update that asset.
 - Use an unused numeric `major.minor.patch` version. Keep `package.json`, the signed bundle's nested runtime package and bundle versions, and `v<version>` aligned. Never modify a signed bundle to relabel it.
 - The standalone installer rejects a signed helper older than itself; the bundled installer rejects downgrading a newer installed helper. Coordinate the native pin/release and standalone asset at the same helper version so either entry point can reconnect. Modern app-owned state remains separate; do not migrate credentials or grants as part of packaging.

@@ -13,7 +13,7 @@ endpoints without changing the saved account pairing.
 Discovery runs only version, help, and authentication-status checks. `ready`
 means installed, compatible, and signed in; it does **not** establish provider
 availability, quota, or task success. No prompt is sent during discovery, and
-no account identity, authentication output, or credentials are copied to shapes.inc.
+no account identity, authentication output, or credentials are copied to shapesSI.
 Sign in to the agent locally if it reports `auth_required`.
 
 **Sign-in from your shell profile.** The desktop app starts from launchd, which
@@ -27,14 +27,14 @@ document for sign-in and provider choice: `ANTHROPIC_*`, `CLAUDE_CODE_OAUTH_*`,
 `OPENAI_API_KEY`, `CODEX_API_KEY`, `OPENAI_BASE_URL` and each Codex provider's
 `env_key` from `config.toml`. They go only to discovery checks and the agent
 processes; anything the Bridge's own environment already sets wins. They are never
-logged, written to job files or receipts, or sent to shapes.inc. Windows apps
+logged, written to job files or receipts, or sent to shapesSI. Windows apps
 already inherit the user's environment, so Windows skips this.
 `SHAPES_LOGIN_SHELL` points the read at another shell (tests, support checks).
 
 Claude Code on the command line has its own sign-in, separate from the Claude
 app's, and documents no way to reuse the app's. A Mac with only the Claude app
 finds its bundled Claude Code signed out until `claude auth login` runs once; the
-shapes.inc app's **sign in to Claude Code** link runs exactly that, and the next
+shapesSI app's **sign in to Claude Code** link runs exactly that, and the next
 request checks again (signed-out answers are never cached).
 
 On macOS, Codex discovery checks its ChatGPT/Codex app bundles and PATH. Claude
@@ -61,7 +61,7 @@ All agent endpoints require the same `X-Token` header as other machine actions:
 - `POST /agents/start` accepts a required `prompt` (up to 64 KiB), optional
   `agent` (`auto`, `codex`, or `claude`; default `auto`), absolute `cwd`
   (default: bridge working directory), and boolean `workspace_write`
-  (default: false). The authenticated shapes.inc integration can also set
+  (default: false). The authenticated shapesSI integration can also set
   `interactive: true` for Codex. It returns HTTP 202 with `job_id`, `agent`,
   `state: "queued"`, `interactive`, `cwd`, and `sandbox`. Claude receipts also
   identify `permission_scope`; Claude continues to use its headless runner.
@@ -111,7 +111,7 @@ sandbox: only its `Read`, `Grep`, and `Glob` built-ins are exposed, with
 `dontAsk` mode (shown as "Don't ask" in the Claude app), an empty strict MCP
 config, and MCP tools denied. User hooks and other local configuration still
 apply. Its receipt says `permission_scope: "read-only-tools"` to distinguish this.
-The shapes.inc backend sends `workspace_write: true` for the person's own
+The shapesSI backend sends `workspace_write: true` for the person's own
 computer unless they asked for a look only.
 
 For edits, set `workspace_write: true` and any absolute folder: a primary
@@ -133,7 +133,7 @@ Interactive Codex jobs use a bidirectional
 same thread and task alive during native browser permission requests and user
 questions. They require Codex 0.160.0 or later with app-server support;
 unsupported clients return an update instruction before creating a job.
-The human answers the form in the shapes.inc chat. The backend
+The human answers the form in the shapesSI chat. The backend
 checks the actor, room, original computer connection and still-pending request,
 then calls `POST /agents/respond` with `{job_id, request_id, response}`. The
 response is `{decision: "accept" | "decline" | "cancel", values: {...}}`.
@@ -230,7 +230,7 @@ an agent job already started**; cancel first if needed. Cancellation and timeout
 terminate the process group. A job has no deadline unless its start sets
 `timeoutSeconds` (1 second to 24 hours): the person's own Claude Code or Codex
 can work for days, and cancelling ends it. Built-in sessions, which run on
-shapes.inc credits, keep a 30-minute default. A job's supervisor treats SIGTERM
+shapesSI credits, keep a 30-minute default. A job's supervisor treats SIGTERM
 or SIGINT as its host stopping (for example the app that embeds the bridge
 quitting or updating, or the computer shutting down), not as cancellation: the
 job ends `failed` with `error_type` `bridge_stopped`, and its session can be
