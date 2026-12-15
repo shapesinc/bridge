@@ -1,6 +1,6 @@
 # Personal ChatGPT and Claude accounts
 
-Personal funding stays separate from shapes.inc credits. Compatible installed
+Personal funding stays separate from shapesSI credits. Compatible installed
 Codex/Claude CLIs retain their existing discovery, official sign-in and execution
 paths. When no compatible external Codex CLI is present, the packaged official
 Codex 0.166.0 app-server supplies the personal ChatGPT path. It asks the vendor to
@@ -32,7 +32,7 @@ Task creation pins the discovered bundled executable and personal profile in
 its private request. The existing app-server supervisor preserves read-only or
 write scope, task cancellation and terminal receipts. It rechecks ChatGPT auth
 before thread/turn creation; a signed-out or changed API-key profile fails before
-inference. There is no automatic switch to shapes.inc credits, another provider,
+inference. There is no automatic switch to shapesSI credits, another provider,
 or another personal profile after dispatch.
 
 Tests compose discovery then read-only task execution with absent external CLI;

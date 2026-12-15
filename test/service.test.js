@@ -153,10 +153,10 @@ test("macOS app bundle build stages, swaps, signs, and the launcher runs the bun
     // Arguments are forwarded to the CLI inside the bundle; this is launchd's `daemon` path.
     const help = spawnSync(paths.appExecutable, ["--help"], { encoding: "utf8", env: { ...process.env, SHAPES_BRIDGE_HOME: base } });
     assert.equal(help.status, 0, help.stderr);
-    assert.match(help.stdout, /^shapes\.inc Bridge\n  install/);
+    assert.match(help.stdout, /^shapesSI Bridge\n  install/);
     // An older ~/.shapes-bridge/shapes-bridge script passes the CLI path first; the launcher drops it.
     const legacy = spawnSync(paths.appExecutable, [paths.cli, "--help"], { encoding: "utf8", env: { ...process.env, SHAPES_BRIDGE_HOME: base } });
-    assert.match(legacy.stdout, /^shapes\.inc Bridge\n  install/);
+    assert.match(legacy.stdout, /^shapesSI Bridge\n  install/);
     // Exercise the actual compiled launcher: sandboxed NSWorkspace launches can
     // drop custom arguments, while launchd and explicit CLI actions must survive.
     const compiled = spawnSync("xcrun", ["clang", "-mmacosx-version-min=11.0", path.resolve(__dirname, "../scripts/mac/launcher.c"), "-o", paths.appExecutable], { encoding: "utf8" });

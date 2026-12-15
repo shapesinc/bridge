@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 
-// shapes.inc Bridge — give your shapes hands on your own computer, with your consent.
+// shapesSI Bridge — give your shapes hands on your own computer, with your consent.
 //
 //   npx github:shapesinc/bridge
 //
@@ -37,7 +37,7 @@ function banner(url, token) {
     [
       "",
       bar,
-      "  Computer bridge LIVE. Open Connect Computer in shapes.inc:",
+      "  Computer bridge LIVE. Open Connect Computer in shapesSI:",
       "",
       `   ${line}`,
       "",
@@ -51,7 +51,7 @@ function banner(url, token) {
 }
 
 async function main() {
-  log("shapes.inc computer bridge");
+  log("shapesSI computer bridge");
   const token = crypto.randomBytes(18).toString("base64url");
   const port = (await findOpenPort(8078)) || (await findOpenPort(0));
 

@@ -3,7 +3,7 @@
 Details for the terminal install. Moved from the README.
 
 The installer reports **Connected** only after the background process has
-contacted shapes.inc. You can close the terminal. Changing networks or restarting
+contacted shapesSI. You can close the terminal. Changing networks or restarting
 the tunnel automatically updates the endpoint without changing your account
 pairing or existing chat grants.
 
@@ -45,7 +45,7 @@ and `npm pack --dry-run` on Node 18 and 22 for every push to `main` and every
 pull request. Design notes for the connection runtime and the app-owned
 contract live in `docs/`. The tests cover the local CLI fixtures and
 authenticated HTTP tests; they make no inference calls. A 2026-10-02 smoke test
-also exercised a real temporary tunnel, the shapes.inc connection service (with
+also exercised a real temporary tunnel, the shapesSI connection service (with
 isolated test membership and storage), and the installed CLI: token checks and
 cross-member rejection passed, discovery identified signed-in Codex and
 signed-out Claude Code,

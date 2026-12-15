@@ -24,5 +24,5 @@ you in the advisory.
 
 ## Supported versions
 
-Fixes land on `main` and in the next release of the shapes.inc apps. Standalone
+Fixes land on `main` and in the next release of the shapesSI apps. Standalone
 installs get them with `update` (or by running `install` again).

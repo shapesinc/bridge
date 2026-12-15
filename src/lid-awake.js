@@ -17,7 +17,7 @@ const { readState, writeState } = require("./state");
 
 const PMSET = "/usr/bin/pmset";
 const SUDOERS = "/private/etc/sudoers.d/shapes-inc-lid-awake";
-const MAC_PROMPT = "shapes.inc keeps this Mac online for your shapes when the lid is closed.";
+const MAC_PROMPT = "shapesSI keeps this Mac online for your shapes when the lid is closed.";
 
 function sudoersRule(uid) {
   return `#${uid} ALL=(root) NOPASSWD: ${PMSET} -a disablesleep 0, ${PMSET} -a disablesleep 1`;

@@ -68,7 +68,7 @@ async function ensureCloudflared(log = () => {}) {
   const macOS = path.resolve(__dirname, "../../../MacOS");
   const bundled = path.join(macOS, "cloudflared");
   if (process.platform === "darwin" && fs.existsSync(path.join(macOS, "shapes.inc Bridge Controls"))) {
-    if (!fs.existsSync(bundled)) throw new Error("The built-in tunnel helper is missing. Reinstall shapes.inc Bridge.");
+    if (!fs.existsSync(bundled)) throw new Error("The built-in tunnel helper is missing. Reinstall shapesSI Bridge.");
     return bundled;
   }
   const windowsBundled = bundledWindowsTunnel();
@@ -102,7 +102,7 @@ function bundledWindowsTunnel({ platform = process.platform, executable = proces
   const directory = path.win32.dirname(executable);
   if (!exists(path.win32.join(directory, "shapes.inc Bridge Job.exe"))) return null;
   const binary = path.win32.join(directory, "cloudflared.exe");
-  if (!exists(binary)) throw new Error("The built-in tunnel helper is missing. Reinstall shapes.inc.");
+  if (!exists(binary)) throw new Error("The built-in tunnel helper is missing. Reinstall shapesSI.");
   return binary;
 }
 

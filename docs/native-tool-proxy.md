@@ -1,6 +1,6 @@
 # Native capability transport
 
-This is a default-off transport for the embedded runtime to discover and use capabilities authorized by shapes.inc. It does not import the person's Codex credentials or enable every Codex desktop capability. The backend must explicitly enable its feature flag and issue a separate, current tool-audience grant. Bridge advertises the same transport capability on macOS, Windows and Linux when a bundled executable is available. Discovery is not activation: the unchanged backend flag remains default-off, and each task still needs its current separate grant.
+This is a default-off transport for the embedded runtime to discover and use capabilities authorized by shapesSI. It does not import the person's Codex credentials or enable every Codex desktop capability. The backend must explicitly enable its feature flag and issue a separate, current tool-audience grant. Bridge advertises the same transport capability on macOS, Windows and Linux when a bundled executable is available. Discovery is not activation: the unchanged backend flag remains default-off, and each task still needs its current separate grant.
 
 ## Composable contracts
 

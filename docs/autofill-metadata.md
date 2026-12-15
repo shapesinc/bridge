@@ -3,7 +3,7 @@
 Moved from the README.
 
 Compatible personal-details forms can prefill and save ordinary account details
-in shapes.inc after the person submits the form. This never answers a question
+in shapesSI after the person submits the form. This never answers a question
 or approves a command by itself. Existing unannotated questions are unchanged.
 No labels or ids are interpreted as personal information.
 

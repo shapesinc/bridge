@@ -12,7 +12,7 @@ const powershell = () => path.join(process.env.SystemRoot || "C:\\Windows", "Sys
 function adminPrompt(cmd) {
   const text = cmd.trim();
   const shown = text.length > 400 ? `${text.slice(0, 400)}… (${text.length - 400} more characters)` : text;
-  return `shapes.inc wants to run this as an administrator:\n\n${shown}`;
+  return `shapesSI wants to run this as an administrator:\n\n${shown}`;
 }
 const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
 const psQuote = (value) => `'${String(value).replace(/'/g, "''")}'`;

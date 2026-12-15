@@ -1,8 +1,11 @@
 <p align="center">
-  <img src="assets/shapes-inc-bridge.png" alt="shapes.inc Bridge" width="96" height="96">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/shapessi-mark-dark.svg">
+    <img src="docs/images/shapessi-mark-light.svg" alt="shapesSI Bridge" width="96" height="96">
+  </picture>
 </p>
 
-<h1 align="center">shapes.inc Bridge</h1>
+<h1 align="center">shapesSI Bridge</h1>
 
 <p align="center">
   Let your shapes use your computer, only in the chats you allow.
@@ -14,7 +17,7 @@
 </p>
 
 > [!TIP]
-> **Most people don't need this repo.** Get the shapes.inc app for Mac or
+> **Most people don't need this repo.** Get the shapesSI app for Mac or
 > Windows from **[shapes.inc/downloads](https://shapes.inc/downloads)**, sign
 > in, and choose **Connect this Mac** or **Connect this PC** in a chat. Bridge
 > is built into the app, so you don't need a terminal, Node or anything else.
@@ -25,7 +28,7 @@
 ## What it does
 
 Bridge is a small background app on your computer. Once you connect it to your
-shapes.inc account and allow it in a chat, shapes in that chat can:
+shapesSI account and allow it in a chat, shapes in that chat can:
 
 - run commands and read or write files
 - open files, apps and links
@@ -47,7 +50,7 @@ starts again when you sign in.
 - **Visible activity.** Bridge actions are recorded in private local logs.
   Delegated agent jobs keep their detailed diagnostics in private local files.
 - **Disconnect immediately.** `pause` closes remote bridge access. Removing the
-  computer in shapes.inc revokes its device credential; the service notices at its
+  computer in shapesSI revokes its device credential; the service notices at its
   next heartbeat and stops serving. Agent jobs already started continue until completion
   or cancellation; cancel them first if you also want that work to stop.
 - **Your OS stays in charge.** Password, secure-input, lock-screen, and
@@ -57,10 +60,10 @@ starts again when you sign in.
   — no account, no signup, temporary. The `cloudflared` helper is downloaded once
   and cached under `~/.shapes-bridge/`.
 
-## Using the shapes.inc app (recommended)
+## Using the shapesSI app (recommended)
 
-In the shapes.inc Mac app, choose **Computer connection…** from the shapes.inc
-application menu, then **Connect**. Approve the matching code in shapes.inc and
+In the shapesSI Mac app, choose **Computer connection…** from the shapes.inc
+application menu, then **Connect**. Approve the matching code in shapesSI and
 choose which chats may use the computer. Node and the tunnel helper are
 included; no terminal command or separate download is needed. **Disconnect**
 stops remote access and keeps the computer disconnected after restart. This
@@ -74,7 +77,7 @@ does not approve the embedded host.
 
 ## Standalone install (advanced)
 
-For Linux, a headless machine, or a computer without the shapes.inc app. You
+For Linux, a headless machine, or a computer without the shapesSI app. You
 need [Node.js](https://nodejs.org) 18+. No DMG, Python, or administrator
 installation is required.
 
@@ -83,7 +86,7 @@ npx --yes --package=https://github.com/shapesinc/bridge/archive/refs/heads/main.
 ```
 
 1. Open the approval link printed by the installer (it also opens your browser).
-2. Sign in to shapes.inc and approve the matching confirmation code.
+2. Sign in to shapesSI and approve the matching confirmation code.
 3. Approve computer permissions in your operating system when prompted.
 4. Choose this computer in **Connect Computer** in a chat. You can use the same
    saved computer in other chats without installing or pairing it again.
@@ -122,7 +125,7 @@ Replace `status` with any of these commands. No shell profile changes are made.
   Linux launcher entry does the same.
 - `open`: the same as opening the app: restart the connection, or resume it
   when paused. Local state only, no network or account calls.
-- `update`: download the latest shapes.inc Bridge and reinstall it without
+- `update`: download the latest shapesSI Bridge and reinstall it without
   pairing again.
 - `pause`: disconnect immediately and remain paused across computer restarts.
 - `resume`: reconnect and restore startup at sign-in.
@@ -158,7 +161,7 @@ with your OS, the command you ran and its full output.
 
 ## What your shapes can do
 
-These map 1:1 to the `SHAPES_BRIDGE` tool in shapes.inc.
+These map 1:1 to the `SHAPES_BRIDGE` tool in shapesSI.
 
 | Action    | What it does                                    | Bridge endpoint  |
 | --------- | ----------------------------------------------- | ---------------- |

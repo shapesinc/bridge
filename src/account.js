@@ -8,7 +8,7 @@ function validateApi(value) {
   const url = new URL(value);
   if (url.username || url.password || url.search || url.hash ||
       (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))) {
-    throw new Error("The shapes.inc API must use HTTPS (HTTP is allowed only on localhost for development).");
+    throw new Error("The shapesSI API must use HTTPS (HTTP is allowed only on localhost for development).");
   }
   return url.href.replace(/\/$/, "");
 }
@@ -28,7 +28,7 @@ async function apiRequest(api, route, body, token, method = "POST", timeoutMs = 
     redirect: "error",
   });
   if (!response.ok) {
-    const error = new Error(`shapes.inc connection request failed (HTTP ${response.status}).`);
+    const error = new Error(`shapesSI connection request failed (HTTP ${response.status}).`);
     error.status = response.status;
     throw error;
   }
@@ -50,7 +50,7 @@ async function beginPairing({ api = DEFAULT_API, name = os.hostname(), signal } 
   const pairing = await apiRequest(api, "/pairings", { name, platform: process.platform }, undefined, "POST", 20000, signal);
   const verification = new URL(pairing.verification_uri_complete);
   if (verification.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(verification.hostname)) {
-    throw new Error("shapes.inc returned an insecure approval URL.");
+    throw new Error("shapesSI returned an insecure approval URL.");
   }
   return pairing;
 }

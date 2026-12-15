@@ -49,7 +49,7 @@ function showStatus() {
   const status = readState("status");
   const recent = status?.updated_at && Date.now() - Date.parse(status.updated_at) < 90000;
   const connection = config.paused ? "paused" : config.revoked ? "removed from your account" : recent ? status.connection : "offline";
-  log(`shapes.inc Bridge: ${connection}\nComputer: ${config.name}\nVersion: ${require("../package.json").version}\nKeep awake: ${config.keep_awake === false ? "off" : "on"}`);
+  log(`shapesSI Bridge: ${connection}\nComputer: ${config.name}\nVersion: ${require("../package.json").version}\nKeep awake: ${config.keep_awake === false ? "off" : "on"}`);
   if (config.revoked) log("Run install to connect this computer again.");
   if (status?.last_heartbeat) log(`Last connected: ${status.last_heartbeat}`);
   if (recent && status?.permissions) {
@@ -57,14 +57,14 @@ function showStatus() {
   }
   if (recent && status?.error && !config.revoked) log(status.error);
   lockNotice();
-  log("Manage computers and chat access in shapes.inc. Local controls: status, restart, pause, resume, update, permissions, logs, uninstall.");
+  log("Manage computers and chat access in shapesSI. Local controls: status, restart, pause, resume, update, permissions, logs, uninstall.");
 }
 
 async function install() {
   ensureStateDir();
   let config = readState("config");
   if (!config?.device_token || config.revoked) {
-    log("Connect this computer once to your shapes.inc account. Approve access for each chat in shapes.inc.");
+    log("Connect this computer once to your shapesSI account. Approve access for each chat in shapesSI.");
     config = await pairDevice({
       api: validateApi(option("--api-url", DEFAULT_API)),
       name: option("--name", undefined),
@@ -87,7 +87,7 @@ async function install() {
     status = readState("status");
   } while (Date.now() < deadline && status?.connection !== "connected" && status?.connection !== "revoked");
   if (!status) throw new Error("The background service has not started. Run logs for details. Use the default install location; macOS may block background apps stored in Downloads or Desktop.");
-  if (status.connection === "connected") log("Connected. shapes.inc Bridge starts automatically when you sign in to this computer.");
+  if (status.connection === "connected") log("Connected. shapesSI Bridge starts automatically when you sign in to this computer.");
   else log("Setup saved. The background service is still connecting; it will retry automatically. Run status or logs to check progress.");
   log("Keep awake is " + (config.keep_awake ? "on (the computer stays reachable with the lid closed; display lock stays in place)." : "off."));
   if (!argv.includes("--no-permissions")) await guidedPermissions();
@@ -158,11 +158,11 @@ async function main() {
     return;
   }
   if (["--help", "help", "-h"].includes(command)) {
-    log("shapes.inc Bridge\n  install       Pair once and install the background connection\n  status        Connection and native permission status\n  restart       Restart the background connection\n  update        Install the latest shapes.inc Bridge without pairing again\n  open          What opening the app does: restart, or resume when paused\n  pause         Disconnect and stop automatic startup\n  resume        Reconnect and restore automatic startup\n  permissions   Set up every computer permission in one pass (or name one:\n                accessibility, screen_recording, full_disk_access, automation)\n  awake on|off  Keep the computer awake while connected\n  logs          Recent local activity (may contain private command text)\n  acknowledge-command  Release a stuck command lock after checking that\n                nothing from it is still running (status shows when one is pending)\n  uninstall     Revoke account access and remove the background service\n  foreground    Temporary legacy connection until the terminal closes\n\nInstall options: --name <name>, --no-open, --no-awake, --no-permissions\nDevelopment: --api-url http://127.0.0.1:<port>, --state-dir <directory>");
+    log("shapesSI Bridge\n  install       Pair once and install the background connection\n  status        Connection and native permission status\n  restart       Restart the background connection\n  update        Install the latest shapesSI Bridge without pairing again\n  open          What opening the app does: restart, or resume when paused\n  pause         Disconnect and stop automatic startup\n  resume        Reconnect and restore automatic startup\n  permissions   Set up every computer permission in one pass (or name one:\n                accessibility, screen_recording, full_disk_access, automation)\n  awake on|off  Keep the computer awake while connected\n  logs          Recent local activity (may contain private command text)\n  acknowledge-command  Release a stuck command lock after checking that\n                nothing from it is still running (status shows when one is pending)\n  uninstall     Revoke account access and remove the background service\n  foreground    Temporary legacy connection until the terminal closes\n\nInstall options: --name <name>, --no-open, --no-awake, --no-permissions\nDevelopment: --api-url http://127.0.0.1:<port>, --state-dir <directory>");
     return;
   }
   const config = readState("config");
-  if (!config?.device_token) throw new Error("Run install first to connect this computer to shapes.inc.");
+  if (!config?.device_token) throw new Error("Run install first to connect this computer to shapesSI.");
   if (command === "pause") {
     stopService();
     writeState("config", { ...config, paused: true });
@@ -170,7 +170,7 @@ async function main() {
     catch { log("Computer access is stopped locally. Account status will update when its last heartbeat expires."); }
     log("Paused. This computer is disconnected and will stay paused after restart. Run resume to reconnect.");
   } else if (command === "restart") {
-    if (config.revoked) throw new Error("This computer was removed from shapes.inc. Run install to reconnect.");
+    if (config.revoked) throw new Error("This computer was removed from shapesSI. Run install to reconnect.");
     if (config.paused) throw new Error("This computer is paused. Run resume to reconnect.");
     removeState("status");
     await startService();
@@ -179,8 +179,8 @@ async function main() {
     if (!status) throw new Error("The background service has not started. Run logs for details.");
     showStatus();
   } else if (command === "update") {
-    if (config.revoked) throw new Error("This computer was removed from shapes.inc. Run install to reconnect.");
-    log("Downloading the latest shapes.inc Bridge…");
+    if (config.revoked) throw new Error("This computer was removed from shapesSI. Run install to reconnect.");
+    log("Downloading the latest shapesSI Bridge…");
     const update = await require("../src/update").downloadRuntime();
     try {
       if (config.paused) { stopService(); await require("../src/service").copyRuntime(update.source, { log }); log(`Updated to ${update.version}. This computer stays paused; run resume to reconnect.`); return; }
@@ -191,7 +191,7 @@ async function main() {
       showStatus();
     } finally { update.cleanup(); }
   } else if (command === "resume") {
-    if (config.revoked) throw new Error("This computer was removed from shapes.inc. Run install to reconnect.");
+    if (config.revoked) throw new Error("This computer was removed from shapesSI. Run install to reconnect.");
     writeState("config", { ...config, paused: false });
     await startService(); log("Reconnecting in the background. Automatic startup restored.");
   } else if (command === "permissions") {
@@ -213,13 +213,13 @@ async function main() {
     if (!config.revoked) {
       try { await apiRequest(config.api, "/devices/current", undefined, config.device_token, "DELETE"); }
       catch (error) {
-        if (error.status !== 401) throw new Error("Background connection stopped. Could not remove it from your account; reconnect to the internet and run uninstall again, or remove it in shapes.inc settings.");
+        if (error.status !== 401) throw new Error("Background connection stopped. Could not remove it from your account; reconnect to the internet and run uninstall again, or remove it in shapesSI settings.");
       }
     }
     removeState("config"); removeState("status"); removeState("permission-request");
-    log("Disconnected and removed from your shapes.inc account. Automatic startup is removed. Local runtime and private logs remain in " + stateDir() + ".");
+    log("Disconnected and removed from your shapesSI account. Automatic startup is removed. Local runtime and private logs remain in " + stateDir() + ".");
     lockNotice();
   } else throw new Error(`Unknown command: ${command}. Run help for available commands.`);
 }
 
-main().catch((error) => { process.stderr.write(`shapes.inc Bridge: ${error.message}\n`); process.exitCode = 1; });
+main().catch((error) => { process.stderr.write(`shapesSI Bridge: ${error.message}\n`); process.exitCode = 1; });

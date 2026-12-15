@@ -5,5 +5,5 @@
 - `RIPGREP-LICENSE-MIT`: https://github.com/BurntSushi/ripgrep/blob/15.2.0/LICENSE-MIT (version printed by the packaged `rg`).
 
 Official app-server archives and SHA-256 values are pinned in `runtime.json`.
-The distributions are preserved intact; shapes.inc signs their macOS executables
+The distributions are preserved intact; shapesSI signs their macOS executables
 as nested components and adds these license/notice files for redistribution.

@@ -7,10 +7,10 @@ const { spawn } = require("node:child_process");
 const COMPUTERS_PAGE = "https://shapes.inc/settings/computers";
 
 function describeOpenAction(config) {
-  if (!config?.device_token) return { action: "setup", message: "This computer is not connected yet. Finish setup from the Computers page in shapes.inc.", openPage: true };
-  if (config.revoked) return { action: "reinstall", message: "This computer was removed from your shapes.inc account. Run install again to reconnect it.", openPage: true };
-  if (config.paused) return { action: "resume", message: "Reconnecting this computer to shapes.inc…", openPage: false };
-  return { action: "restart", message: "Restarting the shapes.inc connection…", openPage: false };
+  if (!config?.device_token) return { action: "setup", message: "This computer is not connected yet. Finish setup from the Computers page in shapesSI.", openPage: true };
+  if (config.revoked) return { action: "reinstall", message: "This computer was removed from your shapesSI account. Run install again to reconnect it.", openPage: true };
+  if (config.paused) return { action: "resume", message: "Reconnecting this computer to shapesSI…", openPage: false };
+  return { action: "restart", message: "Restarting the shapesSI connection…", openPage: false };
 }
 
 function notify(message, { platform = process.platform, spawnProcess = spawn } = {}) {
@@ -54,8 +54,8 @@ async function openApp({ readState, writeState, startService, notifier = notify,
     await new Promise((resolve) => setTimeout(resolve, pollMs));
     status = state("status");
   }
-  const result = status?.connection === "connected" ? "Connected. Your computer is ready in shapes.inc."
-    : status?.connection === "revoked" ? "This computer was removed from your shapes.inc account. Run install again to reconnect it."
+  const result = status?.connection === "connected" ? "Connected. Your computer is ready in shapesSI."
+    : status?.connection === "revoked" ? "This computer was removed from your shapesSI account. Run install again to reconnect it."
     : "Still connecting. It keeps retrying in the background.";
   log(result);
   notifier(result);

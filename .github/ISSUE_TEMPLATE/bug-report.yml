@@ -5,14 +5,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Using the shapes.inc app for Mac or Windows? Make sure it's up to date first. Please remove tokens, secrets and personal paths from anything you paste.
+        Using the shapesSI app for Mac or Windows? Make sure it's up to date first. Please remove tokens, secrets and personal paths from anything you paste.
   - type: dropdown
     id: how
     attributes:
       label: How are you running Bridge?
       options:
-        - shapes.inc Mac app
-        - shapes.inc Windows app
+        - shapesSI Mac app
+        - shapesSI Windows app
         - Terminal install (npx … shapes-bridge install)
         - From source
     validations:
