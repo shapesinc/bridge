@@ -12,7 +12,8 @@ const { lidAwake } = require("./lid-awake");
 const { getPermissions, requestPermissions } = require("./permissions");
 const { disableStartup: disableStartupService } = require("./service");
 
-const TUNNEL_WARMUP_MS = 15 * 60 * 1000;
+const INITIAL_TUNNEL_WARMUP_MS = 30 * 60 * 1000;
+const EXTENDED_TUNNEL_WARMUP_MS = 60 * 60 * 1000;
 
 function enablePrivateLog() {
   const file = path.join(stateDir(), "service.log");
@@ -102,7 +103,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
       if (fs.existsSync(path.join(stateDir(), "permission-request.json"))) void refreshPermissions();
     }, 1000);
     permissionTimer.unref();
-    let attempts = 0;
+    let attempts = 0, warmupMs = INITIAL_TUNNEL_WARMUP_MS;
     try {
       while (!stopping) {
         try {
@@ -114,7 +115,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
           // A new URL can take longer to become reachable than the first
           // three probes (0, 1 and 3 seconds). Keep probing this tunnel
           // during warmup instead of starting over with another new URL.
-          const warmupUntil = monotonicNow() + TUNNEL_WARMUP_MS;
+          const warmupUntil = monotonicNow() + warmupMs;
           let verified = false, heartbeatFailures = 0, endpointFailures = 0;
           while (!stopping && !tunnelExited) {
             let nextHeartbeatMs = heartbeatMs;
@@ -123,6 +124,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
               if (stopping || tunnelExited) break;
               await request(config.api, "/devices/heartbeat", { bridge_url: tunnel.url, token, permissions: permissionState }, config.device_token);
               registeredEndpoint = { bridge_url: tunnel.url, token };
+              warmupMs = INITIAL_TUNNEL_WARMUP_MS;
               if (stopping || tunnelExited) break;
               verified = true;
               heartbeatFailures = 0;
@@ -143,6 +145,9 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
               // reach its endpoint. API outages (5xx) must not churn tunnels.
               endpointFailures = error.status === 409 ? endpointFailures + 1 : 0;
               if (endpointFailures >= 3 && (verified || monotonicNow() >= warmupUntil)) {
+                // Only a live tunnel that never verified used up its warmup.
+                // Give subsequent addresses more time until one verifies.
+                if (!verified && !tunnelExited) warmupMs = EXTENDED_TUNNEL_WARMUP_MS;
                 throw new Error("The public computer endpoint stayed unreachable; replacing the secure tunnel.");
               }
               connection = "reconnecting"; lastError = error.message; status();

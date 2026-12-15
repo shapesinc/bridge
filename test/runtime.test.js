@@ -103,9 +103,9 @@ test("three endpoint failures replace an established tunnel and its replacement 
   assert.deepEqual(offline, [{ bridge_url: mock.tunnels[1].url, token: heartbeats[7].token }]);
 }));
 
-// With immediate responses the probes land at 0, 1, 3, 7, 15, 31, 61, ... 901s.
-const warmupWaits = [1000, 2000, 4000, 8000, 16000, ...Array(29).fill(30000)];
-for (const readyAt of [1, 60, 120, 240, 510, 900]) {
+// With immediate responses the probes land at 0, 1, 3, 7, 15, 31, 61, ... 1801s.
+const warmupWaits = [1000, 2000, 4000, 8000, 16000, ...Array(59).fill(30000)];
+for (const readyAt of [1, 60, 120, 240, 510, 900, 960, 1800]) {
   test(`a fresh tunnel reachable after ${readyAt}s recovers on the next heartbeat`, async (t) => fixture(async (abort) => {
     const timer = clock(t), mock = dependencies(), heartbeats = [];
     const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
@@ -134,10 +134,10 @@ for (const readyAt of [1, 60, 120, 240, 510, 900]) {
   }));
 }
 
-// A service error at 871s resets the endpoint failure count even as warmup ends.
+// A service error at 1771s resets the endpoint failure count even as warmup ends.
 for (const interrupted of [false, true]) {
-  const failures = interrupted ? [...Array(33).fill(409), 503, 409, 409, 409] : Array(35).fill(409);
-  test(`a dead new tunnel rotates at ${interrupted ? 961 : 901}s after warmup and consecutive endpoint failures`, async (t) => fixture(async (abort) => {
+  const failures = interrupted ? [...Array(63).fill(409), 503, 409, 409, 409] : Array(65).fill(409);
+  test(`a dead new tunnel rotates at ${interrupted ? 1861 : 1801}s after warmup and consecutive endpoint failures`, async (t) => fixture(async (abort) => {
     const timer = clock(t), mock = dependencies(), attempts = [];
     const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
       request: async (_api, route, body) => {
@@ -153,12 +153,56 @@ for (const interrupted of [false, true]) {
       for (let i = 0; i < failures.length; i++) {
         assert.equal(mock.tunnels.length, 1);
         assert.equal(readState("status").connection, "reconnecting");
-        if (i === failures.length - 1) assert.equal(timer.now(), interrupted ? 961000 : 901000);
+        if (i === failures.length - 1) assert.equal(timer.now(), interrupted ? 1861000 : 1801000);
         timer.next(); await timer.settle();
       }
       assert.equal(mock.tunnels.length, 2);
       assert.equal(mock.tunnels[0].child.exitCode, 0);
       assert.deepEqual(attempts, [...failures.map(() => mock.tunnels[0].url), mock.tunnels[1].url]);
+      assert.equal(readState("status").connection, "connected");
+    } finally { abort.abort(); await running; }
+  }));
+}
+
+for (const recoverSecond of [false, true]) {
+  const name = recoverSecond ? "a success after 16 minutes resets the next warmup even after a verified outage"
+    : "warmup doubles only after expiry and stays capped at one hour";
+  test(name, async (t) => fixture(async (abort) => {
+    const timer = clock(t), mock = dependencies(), probes = [];
+    let launches = 0, recovered = false;
+    const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
+      tunnelFactory: async () => {
+        // A failed launch consumes no warmup and never counts as an expiry.
+        if (++launches === 1 || launches === 3) throw new Error("tunnel unavailable");
+        probes.push({ start: timer.now(), ages: [] });
+        return mock.options.tunnelFactory();
+      },
+      request: async (_api, route) => {
+        if (route !== "/devices/heartbeat") return {};
+        const current = probes.at(-1);
+        const age = timer.now() - current.start;
+        current.ages.push(age);
+        if (probes.length === 4) return {};
+        if (recoverSecond && probes.length === 2 && age >= 960000 && !recovered) {
+          recovered = true;
+          return {};
+        }
+        throw Object.assign(new Error("endpoint not ready"), { status: 409 });
+      },
+    });
+    try {
+      await timer.settle();
+      for (let step = 0; step < 330 && probes.length < 4; step++) { timer.next(); await timer.settle(); }
+      assert.equal(probes.length, 4);
+      assert.equal(probes[0].ages.at(-1), 1801000);
+      if (recoverSecond) {
+        // Success at 961s, then the normal 30s heartbeat and two fast retries.
+        assert.deepEqual(probes[1].ages.slice(-4), [961000, 991000, 992000, 994000]);
+        assert.equal(probes[2].ages.at(-1), 1801000);
+      } else {
+        assert.equal(probes[1].ages.at(-1), 3601000);
+        assert.equal(probes[2].ages.at(-1), 3601000);
+      }
       assert.equal(readState("status").connection, "connected");
     } finally { abort.abort(); await running; }
   }));
