@@ -26,7 +26,7 @@ Put those in the private repo instead: `shapesinc/app` under `architecture/bridg
 
 - A Bridge merge or a shapesSI native-app release does **not** publish the standalone Bridge GitHub asset. This repo currently automates CI only; there is no automatic release workflow or npm-registry publication contract.
 - Source installs and updates fetch `main`; macOS signed installs fetch GitHub's **latest** `shapes.inc-Bridge-macos.zip`. A passing PR or a release tag alone does not update that asset.
-- Use an unused numeric `major.minor.patch` version. Keep `package.json`, the signed bundle's nested runtime package and bundle versions, and `v<version>` aligned. Never modify a signed bundle to relabel it.
+- Use an unused calendar version `YYYY.M.N` (see "Version numbers" below). Keep `package.json`, the signed bundle's nested runtime package and bundle versions, and `v<version>` aligned. Never modify a signed bundle to relabel it.
 - The standalone installer rejects a signed helper older than itself; the bundled installer rejects downgrading a newer installed helper. Coordinate the native pin/release and standalone asset at the same helper version so either entry point can reconnect. Modern app-owned state remains separate; do not migrate credentials or grants as part of packaging.
 - **Do not merge a bumped installer onto `main` before the compatible signed latest asset is available.** Prepare a reviewed release-candidate commit and a draft release/tag at that exact commit; build/sign/notarize/staple using `scripts/build-mac-release.sh`. Publish the compatible native app first, then the verified standalone asset/checksum, verify the public latest download, and only then merge the version metadata PR. Keep unrelated runtime changes out of the release candidate.
 - Public artifacts must pass exact source/version and both-architecture checks, strict signatures/team identity, notarization/stapling and Gatekeeper checks. Include the script-generated ZIP checksum and a disposable signed-installer minimum-version check. `SKIP_NOTARIZE=1` is not a public release.
@@ -34,3 +34,10 @@ Put those in the private repo instead: `shapesinc/app` under `architecture/bridg
 - Record commit/tag, native pin/release, asset hashes, validation and public latest-download proof. Do not claim rollout from a draft upload or CI alone. Tagging, publishing, merging and production changes require authorization from the current task; existing explicit authorization remains valid.
 
 See [Releasing the macOS app](docs/releasing.md) for the supported build and publication sequence.
+
+## Version numbers
+
+Bridge uses the same calendar versions as the shapesSI apps.
+
+- Version `YYYY.M.N`: year, month, then which release of that month, from 0, with no leading zeros. For example `2026.12.0`, then `2026.12.1`, then `2027.1.0`. The first calendar release follows 0.2.12. Never publish a 0.x version again.
+- Why not the plain date: a release can ship twice in a day, and the version itself must go up every time.

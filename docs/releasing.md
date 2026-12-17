@@ -12,7 +12,7 @@ and updates fetch `main`; signed macOS installation downloads
 Use the following coordinated sequence after release authorization:
 
 1. Prepare a dedicated worktree from current `origin/main`, an unused numeric
-   `major.minor.patch` package version, and a reviewed release-candidate commit.
+   calendar `YYYY.M.N` package version (see AGENTS.md), and a reviewed release-candidate commit.
    For a version/docs-only change, run `node --test test/package-bin.test.js` and
    `npm pack --dry-run`, then let the configured CI checks finish. Create the
    `v<version>` tag/draft release at that exact candidate, without publishing it.
