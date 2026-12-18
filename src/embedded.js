@@ -70,12 +70,13 @@ function createEmbeddedController({ read = readState, write = writeState, remove
     const online = Boolean(usable(saved) && !saved.paused && fresh && receipt.connection === "connected" && now() - Date.parse(receipt.last_heartbeat) < 90000);
     // Initial tunnel reachability can take several heartbeats. Keep the owned
     // setup cancellable and visibly connecting while completeConnect retries;
-    // revocation, explicit failures, and later connection loss remain errors.
-    const waitingForFirstHeartbeat = attempt && !attempt.cancelled && receipt?.last_heartbeat == null;
+    // revocation and explicit failures remain errors. A live daemon that is
+    // replacing its tunnel or waiting for its next heartbeat is reconnecting:
+    // it retries on its own and is neither stopped nor broken.
     const error = lastError || (visible && (!usable(saved) || saved.revoked) ? "device_unavailable" :
-      fresh && (receipt.connection === "revoked" || receipt.connection === "reconnecting" && !waitingForFirstHeartbeat) ? "connection_failed" : null);
+      fresh && receipt.connection === "revoked" ? "connection_failed" : null);
     const state = error ? "error" : attempt && !attempt.cancelled ? "connecting" :
-      !visible ? "disconnected" : saved.paused ? (live ? "error" : "paused") : online ? "connected" : live ? "connecting" : "disconnected";
+      !visible ? "disconnected" : saved.paused ? (live ? "error" : "paused") : online ? "connected" : live ? "reconnecting" : "disconnected";
     return { state, online, ...(visible ? { deviceId: saved.device_id, deviceName: saved.name } : {}),
       permissions: Object.fromEntries(PERMISSIONS.map((key) => [key, fresh && visible && permissionStates.has(receipt.permissions?.[key]) ? receipt.permissions[key] : "unknown"])),
       ...(error ? { error } : {}) };
