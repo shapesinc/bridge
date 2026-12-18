@@ -17,13 +17,14 @@ Requests are one JSON object per line: `{version:1,id,operation,params}`. Replie
 - `detach({})` ends the current UI attachment and releases foreground authority while keeping established connections running. It cancels unfinished setup, including a queued begin, delayed approval, or first-heartbeat wait. Cancelling an explicitly paused device's resume preserves its pause; an already-enabled device's retry retains its earlier consent for verified reopen. Detach never clears a newer pause or revocation. Cancelling a new pairing retains the private server-cancellation retry capability until successful. Repeating detach is idempotent. A durable host must continue owning this controller and its private process tree; detach does not turn the child into an unsupervised daemon.
 - `requestPermission({permission})` requests exactly one of `accessibility`, `screen_recording`, `full_disk_access`, or `automation` from the app-owned daemon. It requires a verified active device. No connect or status operation requests OS consent.
 
-Status is `{state,online,deviceId?,deviceName?,permissions,error?}`. States are `disconnected`, `connecting`, `connected`, `paused`, and `error`. Permission values are `granted`, `denied`, `unknown`, or `unsupported`. Error values are fixed codes; raw diagnostics, paths, device tokens, private pairing codes, and tunnel credentials never cross this boundary. Device metadata is hidden from unverified or different accounts.
+Status is `{state,online,deviceId?,deviceName?,permissions,error?}`. States are `disconnected`, `connecting`, `connected`, `paused`, `reconnecting`, and `error`. `reconnecting` means the device is approved and its daemon is live, but the daemon is replacing its tunnel or waiting for its next verified heartbeat; it retries by itself, `online` is false, `error` is unset, and it becomes `connected` again on the next verified heartbeat without anyone pressing Connect. `connecting` is an explicit setup waiting for its first heartbeat; `disconnected` is a stopped daemon; `error` is a device failure or revocation. Permission values are `granted`, `denied`, `unknown`, or `unsupported`. Error values are fixed codes; raw diagnostics, paths, device tokens, private pairing codes, and tunnel credentials never cross this boundary. Device metadata is hidden from unverified or different accounts.
 
 While an explicit setup is waiting for its first heartbeat, a transient tunnel
-reachability retry remains `connecting` with `online:false`. Revocation, an
-explicit runtime failure, and connection loss after an acknowledged heartbeat
-remain errors. The host cancels its exact attempt after a terminal failure or
-its overall deadline, allowing a fresh attempt after cleanup.
+reachability retry remains `connecting` with `online:false`. Revocation and
+explicit runtime failures remain errors. Connection loss after an acknowledged
+heartbeat while the daemon keeps running reports `reconnecting`, never `error`
+or `disconnected`; the host cancels its exact attempt after a terminal failure
+or its overall deadline, allowing a fresh attempt after cleanup.
 
 ## Lifetimes and cancellation
 

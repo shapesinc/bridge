@@ -176,7 +176,7 @@ test("cancelled or failed first-heartbeat setup stops, clears its attempt, and p
   }
 });
 
-test("pending setup preserves revocation and reconnect failures after an acknowledged heartbeat", async () => {
+test("pending setup preserves revocation and reports a self-healing tunnel swap as reconnecting", async () => {
   const f = fixture({ ready: false }); await f.account(); await f.begin();
   await rejectsCode(f.complete(), "connection_pending");
   f.state.set("status", { pid: 123, device_id: DEVICE, connection: "revoked",
@@ -184,8 +184,40 @@ test("pending setup preserves revocation and reconnect failures after an acknowl
   assert.equal(f.controller.status().state, "error");
   assert.equal(f.controller.status().error, "connection_failed");
   f.heartbeat(); f.state.get("status").connection = "reconnecting";
-  assert.equal(f.controller.status().state, "error");
-  assert.equal(f.controller.status().error, "connection_failed");
+  // While an explicit setup is still pending, a transient tunnel retry stays
+  // connecting. It is no longer an error once a heartbeat was acknowledged.
+  assert.equal(f.controller.status().state, "connecting");
+  assert.equal(f.controller.status().error, undefined);
+  assert.equal(f.controller.status().online, false);
+  assert.equal(f.controller.status().deviceId, DEVICE);
+  // A fresh online heartbeat ends the reconnect window on its own.
+  f.heartbeat();
+  assert.equal((await f.complete("attempt-1")).state, "connected");
+  assert.equal(f.controller.status().online, true);
+  assert.equal(f.controller.status().error, undefined);
+  await f.controller.dispose();
+});
+
+test("an established connection whose tunnel is replaced reports reconnecting, not error or disconnected", async () => {
+  const f = fixture(); f.state.set("config", saved()); await f.account();
+  assert.equal(f.controller.status().state, "connected");
+  // runtime.js publishes connection: "reconnecting" with a stale last_heartbeat
+  // while it probes the replacement tunnel.
+  for (const lastHeartbeat of [f.state.get("status").last_heartbeat, new Date(f.time.value - 120000).toISOString()]) {
+    f.state.set("status", { pid: 123, device_id: DEVICE, connection: "reconnecting",
+      updated_at: new Date(f.time.value).toISOString(), last_heartbeat: lastHeartbeat });
+    const status = f.controller.status();
+    assert.equal(status.state, "reconnecting");
+    assert.equal(status.online, false);
+    assert.equal(status.error, undefined);
+    assert.equal(status.deviceId, DEVICE);
+  }
+  // A stale status receipt is never online, and a stopped runtime is disconnected.
+  f.time.value += 90001;
+  assert.equal(f.controller.status().online, false);
+  assert.equal(f.controller.status().error, undefined);
+  f.heartbeat(); await f.runtime.stop();
+  assert.equal(f.controller.status().state, "disconnected");
   await f.controller.dispose();
 });
 
