@@ -20,10 +20,16 @@ Requests are one JSON object per line: `{version:1,id,operation,params}`. Replie
 Status is `{state,online,deviceId?,deviceName?,permissions,error?}`. States are `disconnected`, `connecting`, `connected`, `paused`, and `error`. Permission values are `granted`, `denied`, `unknown`, or `unsupported`. Error values are fixed codes; raw diagnostics, paths, device tokens, private pairing codes, and tunnel credentials never cross this boundary. Device metadata is hidden from unverified or different accounts.
 
 While an explicit setup is waiting for its first heartbeat, a transient tunnel
-reachability retry remains `connecting` with `online:false`. Revocation, an
-explicit runtime failure, and connection loss after an acknowledged heartbeat
-remain errors. The host cancels its exact attempt after a terminal failure or
+reachability retry remains `connecting` with `online:false`. Revocation and an
+explicit runtime failure remain errors. The host cancels its exact attempt after a terminal failure or
 its overall deadline, allowing a fresh attempt after cleanup.
+
+After an acknowledged heartbeat, the daemon recovers from connection loss on its
+own. While it retries, a saved and enabled device of the verified account reports
+`connecting` with `online:false`, its `deviceId`, and no `error`. A host should
+show this as reconnecting and needs no new attempt; the next successful heartbeat
+returns it to `connected`. Revoked, removed, and paused devices never report an
+automatic reconnect.
 
 ## Lifetimes and cancellation
 

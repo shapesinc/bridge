@@ -176,7 +176,7 @@ test("cancelled or failed first-heartbeat setup stops, clears its attempt, and p
   }
 });
 
-test("pending setup preserves revocation and reconnect failures after an acknowledged heartbeat", async () => {
+test("pending setup preserves revocation but keeps connecting through a later automatic reconnect", async () => {
   const f = fixture({ ready: false }); await f.account(); await f.begin();
   await rejectsCode(f.complete(), "connection_pending");
   f.state.set("status", { pid: 123, device_id: DEVICE, connection: "revoked",
@@ -184,8 +184,62 @@ test("pending setup preserves revocation and reconnect failures after an acknowl
   assert.equal(f.controller.status().state, "error");
   assert.equal(f.controller.status().error, "connection_failed");
   f.heartbeat(); f.state.get("status").connection = "reconnecting";
-  assert.equal(f.controller.status().state, "error");
-  assert.equal(f.controller.status().error, "connection_failed");
+  const recovering = f.controller.status();
+  assert.equal(recovering.state, "connecting");
+  assert.equal(recovering.online, false);
+  assert.equal(recovering.error, undefined);
+  f.heartbeat();
+  assert.equal((await f.complete()).state, "connected");
+  assert.equal(f.calls.filter((value) => value === "start").length, 1);
+  await f.controller.dispose();
+});
+
+test("an established connection reports automatic reconnects as connecting, then connected", async () => {
+  const f = fixture(); f.state.set("config", saved()); await f.account();
+  const established = f.controller.status();
+  assert.equal(established.state, "connected"); assert.equal(established.online, true);
+  const before = [...f.calls];
+  for (let cycle = 0; cycle < 2; cycle++) {
+    f.state.get("status").connection = "reconnecting";
+    const recovering = f.controller.status();
+    // Same device, name and permissions; only reachability changed.
+    assert.deepEqual(recovering, { ...established, state: "connecting", online: false });
+    assert.equal(Object.hasOwn(recovering, "error"), false);
+    f.heartbeat();
+    assert.deepEqual(f.controller.status(), established);
+  }
+  assert.deepEqual(f.calls, before, "reading status never restarts or re-pairs the computer");
+  await f.controller.dispose();
+});
+
+test("an automatic reconnect never hides revocation, removal, a pause, or an account change", async () => {
+  const reconnecting = async () => {
+    const f = fixture(); f.state.set("config", saved()); await f.account();
+    f.state.get("status").connection = "reconnecting";
+    assert.equal(f.controller.status().state, "connecting");
+    return f;
+  };
+  let f = await reconnecting(); f.state.get("status").connection = "revoked";
+  assert.equal(f.controller.status().state, "error"); assert.equal(f.controller.status().error, "connection_failed");
+  await f.controller.dispose();
+
+  f = await reconnecting(); f.state.set("config", { ...f.state.get("config"), revoked: true });
+  assert.equal(f.controller.status().state, "error"); assert.equal(f.controller.status().error, "device_unavailable");
+  await f.controller.dispose();
+
+  f = await reconnecting(); await f.account("owner-a", []);
+  assert.equal(f.controller.status().state, "error"); assert.equal(f.controller.status().error, "device_unavailable");
+  assert.equal(f.runtime.running(), false);
+  await f.controller.dispose();
+
+  // A pause that has not stopped the daemon yet is still a failure to stop.
+  f = await reconnecting(); f.state.set("config", { ...f.state.get("config"), paused: true });
+  assert.equal(f.controller.status().state, "error"); assert.equal(f.controller.status().error, "connection_failed");
+  await f.controller.disconnect(); assert.equal(f.controller.status().state, "paused");
+  await f.controller.dispose();
+
+  f = await reconnecting(); await f.account("owner-b", ["device-b"]);
+  assert.equal(f.controller.status().deviceId, undefined); assert.notEqual(f.controller.status().state, "connecting");
   await f.controller.dispose();
 });
 
