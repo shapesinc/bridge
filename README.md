@@ -12,13 +12,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/shapesinc/bridge/actions/workflows/ci.yml"><img src="https://github.com/shapesinc/bridge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/shapesSI/bridge/actions/workflows/ci.yml"><img src="https://github.com/shapesSI/bridge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
 > [!TIP]
 > **Most people don't need this repo.** Get the shapesSI app for Mac or
-> Windows from **[shapes.inc/downloads](https://shapes.inc/downloads)**, sign
+> Windows from **[shapessi.inc/downloads](https://shapessi.inc/downloads)**, sign
 > in, and choose **Connect this Mac** or **Connect this PC** in a chat. Bridge
 > is built into the app, so you don't need a terminal, Node or anything else.
 >
@@ -62,7 +62,7 @@ starts again when you sign in.
 
 ## Using the shapesSI app (recommended)
 
-In the shapesSI Mac app, choose **Computer connection…** from the shapes.inc
+In the shapesSI Mac app, choose **Computer connection…** from the app
 application menu, then **Connect**. Approve the matching code in shapesSI and
 choose which chats may use the computer. Node and the tunnel helper are
 included; no terminal command or separate download is needed. **Disconnect**
@@ -82,7 +82,7 @@ need [Node.js](https://nodejs.org) 18+. No DMG, Python, or administrator
 installation is required.
 
 ```bash
-npx --yes --package=https://github.com/shapesinc/bridge/archive/refs/heads/main.tar.gz shapes-bridge install
+npx --yes --package=https://github.com/shapesSI/bridge/archive/refs/heads/main.tar.gz shapes-bridge install
 ```
 
 1. Open the approval link printed by the installer (it also opens your browser).
@@ -96,12 +96,12 @@ this computer, `--no-open` does not open the browser for the approval link,
 `--no-awake` turns keep-awake off, and `--no-permissions` skips the guided
 permission pass.
 
-On macOS it installs as **shapes.inc Bridge** in `~/Applications`: the signed,
+On macOS it installs Bridge in `~/Applications`: the signed,
 notarized app from the latest GitHub release (Developer ID: Circle Labs, Inc.).
 If the release cannot be downloaded, the installer builds an unsigned copy from
 your own Node, which macOS lists as an unidentified developer. On Linux it adds
-a **shapes.inc Bridge** launcher entry and a user systemd service; on Windows it
-registers a **shapes.inc Bridge** scheduled task.
+a **shapesSI Bridge** launcher entry and a user systemd service; on Windows it
+registers a scheduled task for Bridge.
 
 ### Everyday commands
 
@@ -156,7 +156,7 @@ Replace `status` with any of these commands. No shell profile changes are made.
   install command again to pick up the fix.
 - **Want to stop?** Run `pause`, or `uninstall` to also revoke account access.
 
-Still stuck? [Open an issue](https://github.com/shapesinc/bridge/issues/new)
+Still stuck? [Open an issue](https://github.com/shapesSI/bridge/issues/new)
 with your OS, the command you ran and its full output.
 
 ## What your shapes can do
@@ -225,7 +225,7 @@ agent is doing right now and has Stop.
 ## Development
 
 ```bash
-git clone https://github.com/shapesinc/bridge
+git clone https://github.com/shapesSI/bridge
 cd bridge
 node bin/cli.js --help
 npm test

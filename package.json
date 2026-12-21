@@ -25,11 +25,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/shapesinc/bridge.git"
+    "url": "https://github.com/shapesSI/bridge.git"
   },
-  "homepage": "https://github.com/shapesinc/bridge#readme",
+  "homepage": "https://github.com/shapesSI/bridge#readme",
   "bugs": {
-    "url": "https://github.com/shapesinc/bridge/issues"
+    "url": "https://github.com/shapesSI/bridge/issues"
   },
   "keywords": [
     "shapes",

@@ -25,7 +25,7 @@ changes in those areas so we can agree on the approach first.
 You need Node.js 18 or newer. There are no dependencies to install.
 
 ```bash
-git clone https://github.com/shapesinc/bridge
+git clone https://github.com/shapesSI/bridge
 cd bridge
 node bin/cli.js --help
 npm test

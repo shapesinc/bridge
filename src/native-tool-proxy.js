@@ -16,7 +16,7 @@ const schema = (properties, required = []) => ({ type: "object", properties, req
 const capability = { type: "string", minLength: 1, maxLength: 160 };
 const operation = { type: "string", format: "uuid" };
 const DEFINITIONS = [
-  { name: "shapes_discover", description: "Discover currently authorized shapes.inc tools for connected apps, browser actions and documents (docs). Availability does not grant permission to act.",
+  { name: "shapes_discover", description: "Discover currently authorized shapesSI tools for connected apps, browser actions and documents (docs). Availability does not grant permission to act.",
     inputSchema: schema({ query: { type: "string", maxLength: 256 }, cursor: { type: "string", maxLength: 500 }, limit: { type: "integer", minimum: 1, maximum: 20 } }) },
   { name: "shapes_describe", description: "Read a capability's exact current input contract before calling it.",
     inputSchema: schema({ capability_id: capability }, ["capability_id"]) },

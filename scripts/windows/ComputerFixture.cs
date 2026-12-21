@@ -32,7 +32,7 @@ internal sealed class ComputerFixture : Form {
     }
     private ComputerFixture(string path) {
         statusPath = path;
-        Text = "shapes.inc owned Windows acceptance fixture";
+        Text = "shapesSI owned Windows acceptance fixture";
         Size = new Size(580, 440); StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
         Controls.AddRange(new Control[] { text, password, button, area });

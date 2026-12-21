@@ -1,4 +1,5 @@
 "use strict";
+const { DEFAULT_API } = require("../src/identity");
 const test = require("node:test"), assert = require("node:assert/strict");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 const { spawnSync, spawn } = require("node:child_process");
@@ -135,7 +136,7 @@ test("controller flushes startup denial before acknowledging, including already-
 test("clear during awaited runtime start fences stale proof and resume writes; fresh proof recovers without unpausing", async (t) => {
   directory(t); const store = createAccountRevocation();
   const device = "11111111-1111-4111-8111-111111111111";
-  writeState("config", { mode: "embedded", api: "https://api.shapes.inc", owner_user_id: "owner-a", device_id: device, device_token: `sbd_${device}.${"a".repeat(43)}`, paused: false, resume_on_startup: false });
+  writeState("config", { mode: "embedded", api: DEFAULT_API, owner_user_id: "owner-a", device_id: device, device_token: `sbd_${device}.${"a".repeat(43)}`, paused: false, resume_on_startup: false });
   let live = false, started, release;
   const entered = new Promise(resolve => { started = resolve; }), gate = new Promise(resolve => { release = resolve; });
   const runtime = { running: () => live, pid: () => live ? 123 : null, start: async () => { live = true; started(); await gate; }, stop: async () => { live = false; } };

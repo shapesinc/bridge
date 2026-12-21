@@ -1,4 +1,5 @@
 "use strict";
+const { AUTOFILL_KEY } = require("./identity");
 
 // Explicit semantics only: question wording and field ids are never guesses.
 const fields = {
@@ -17,7 +18,7 @@ function reference(value) {
 }
 
 function projectAutofill(params, displayFields, method) {
-  const meta = object(params._meta?.["shapes.inc/autofill"]) ? params._meta["shapes.inc/autofill"] : {};
+  const meta = object(params._meta?.[AUTOFILL_KEY]) ? params._meta[AUTOFILL_KEY] : {};
   const subject = params.subject === undefined ? meta.subject : params.subject;
   if (!["self", "other"].includes(subject)) return undefined;
   if (subject === "self") {

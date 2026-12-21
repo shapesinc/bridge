@@ -1,4 +1,5 @@
 "use strict";
+const { AUTOFILL_KEY } = require("../src/identity");
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -116,7 +117,7 @@ test("native personal questions and MCP metadata carry explicit autofill semanti
 
   const mcp = browser();
   mcp.params.requestedSchema = { type: "object", required: ["reach"], properties: { reach: { type: "string", format: "email" } } };
-  mcp.params._meta["shapes.inc/autofill"] = { subject: "self", fields: { reach: ref } };
+  mcp.params._meta[AUTOFILL_KEY] = { subject: "self", fields: { reach: ref } };
   const mcpDisplay = normalizeRequest(mcp);
   assert.equal(mcpDisplay.subject, "self");
   assert.deepEqual(mcpDisplay.fields[0].autofill, ref);
@@ -139,7 +140,7 @@ test("unannotated, other-person, secret, invalid and permission fields never bec
   }
   assert.throws(() => normalizeRequest({ method: "item/tool/requestUserInput", params: { subject: "self", questions: [{ ...question, isSecret: true }] } }));
   const permission = browser();
-  permission.params._meta["shapes.inc/autofill"] = { subject: "self", fields: { email: question.autofill } };
+  permission.params._meta[AUTOFILL_KEY] = { subject: "self", fields: { email: question.autofill } };
   assert.equal(normalizeRequest(permission).subject, undefined);
   const duplicate = normalizeRequest({ method: "item/tool/requestUserInput", params: { subject: "self", questions: [question, { ...question, id: "second" }] } });
   assert.equal(duplicate.fields.some((field) => field.autofill), false);

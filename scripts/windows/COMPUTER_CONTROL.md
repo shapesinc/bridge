@@ -61,7 +61,7 @@ to the Windows key, while `CTRL`, `ALT` and `SHIFT` retain their native meanings
 
 Run `build-computer.ps1 -OutputPath <new-absolute-exe-path>` on Windows with the
 .NET Framework 4.x x64 compiler. The source is C#5 compatible and references only
-installed framework assemblies. Install `shapes.inc Bridge Computer.exe` beside
+installed framework assemblies. Install the computer helper (`COMPUTER_HOST` with the `.exe` extension in `src/identity.js`) beside
 the bundled Node executable. The native-app release must sign this helper along
 with the rest of the package; the build script does not sign or publish it.
 
@@ -75,7 +75,7 @@ identities, one-use observations and password-field refusal, and terminates the
 fixture before removing its temporary files. It does not interact with a real
 user's windows intentionally and aborts if its fixture is not foreground.
 
-At code revision `9857350`, [Windows CI](https://github.com/shapesinc/bridge/actions/runs/42138458879)
+At code revision `9857350`, [Windows CI](https://github.com/shapesSI/bridge/actions/runs/42138458879)
 compiled both helpers and passed the 12 controller/computer tests, including
 actual owned-window capture, input and refusal fixtures. The CI-only
 `test/fixtures/windows/MediumProcess.cs` lowers the elevated runner's test process

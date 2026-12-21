@@ -6,15 +6,14 @@ const path = require("node:path");
 const { spawn, spawnSync } = require("node:child_process");
 const { stateDir, ensureStateDir } = require("./state");
 
-const LABEL = "inc.shapes.bridge";
-const APP_NAME = "shapes.inc Bridge";
-const RUNTIME_NAME = "shapes.inc Bridge Runtime";
+const { LABEL, DOMAIN, DISPLAY_NAME, APP_NAME, MAC_ARCHIVE } = require("./identity");
+const RUNTIME_NAME = `${APP_NAME} Runtime`;
 // Signed, notarized app built by scripts/build-mac-release.sh and published as a
 // GitHub release asset. The installer prefers it so Login Items and permission
 // prompts show a known developer; a local ad-hoc build is the fallback.
 const TEAM_ID = "GMW3D75476";
-const SIGNED_APP_URL = "https://github.com/shapesinc/bridge/releases/latest/download/shapes.inc-Bridge-macos.zip";
-const TASK_NAME = "shapes.inc Bridge";
+const SIGNED_APP_URL = `https://github.com/shapesSI/bridge/releases/latest/download/${MAC_ARCHIVE}`;
+const TASK_NAME = APP_NAME;
 const LEGACY_TASK_NAME = "Shapes Bridge";
 const VERSION = require("../package.json").version;
 const xml = (value) => String(value).replace(/[<>&"']/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[char]));
@@ -29,7 +28,7 @@ function runtimePaths(dir = stateDir(), platform = process.platform, home = os.h
   const launcher = path.join(dir, platform === "win32" ? "shapes-bridge.cmd" : "shapes-bridge");
   if (platform === "darwin") {
     // A real app bundle: Finder, Spotlight, Login Items and permission prompts
-    // show the shapes.inc name and icon instead of an anonymous "node" binary.
+    // show the shapesSI name and icon instead of an anonymous "node" binary.
     const parent = path.resolve(dir) === path.resolve(defaultStateDir(home)) ? path.join(home, "Applications") : dir;
     const app = path.join(parent, `${APP_NAME}.app`);
     const runtime = path.join(app, "Contents", "Resources", "runtime");
@@ -50,7 +49,7 @@ function runtimePaths(dir = stateDir(), platform = process.platform, home = os.h
   if (platform === "win32") return { runtime, cli, launcher, node: path.join(runtime, `${APP_NAME}.exe`), legacyNode: path.join(runtime, "node.exe") };
   return {
     runtime, cli, launcher,
-    node: path.join(runtime, "shapes.inc-bridge"),
+    node: path.join(runtime, `${DOMAIN}-bridge`),
     legacyNode: path.join(runtime, "node"),
     icon: path.join(runtime, `${APP_NAME}.png`),
     desktop: path.join(home, ".local", "share", "applications", `${LABEL}.desktop`),
@@ -70,7 +69,7 @@ function launcherContent(dir = stateDir(), platform = process.platform, home = o
 function infoPlist() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>
 <key>CFBundleName</key><string>${APP_NAME}</string>
-<key>CFBundleDisplayName</key><string>${APP_NAME}</string>
+<key>CFBundleDisplayName</key><string>${DISPLAY_NAME}</string>
 <key>CFBundleIdentifier</key><string>${LABEL}</string>
 <key>CFBundleExecutable</key><string>${APP_NAME}</string>
 <key>CFBundleIconFile</key><string>${APP_NAME}</string>
@@ -81,7 +80,7 @@ function infoPlist() {
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleEventsUsageDescription</key><string>shapes.inc Bridge controls apps on this computer for the chats you allowed.</string>
+<key>NSAppleEventsUsageDescription</key><string>${DISPLAY_NAME} controls apps on this computer for the chats you allowed.</string>
 <key>NSHumanReadableCopyright</key><string>© Shapes, Inc.</string>
 </dict></plist>\n`;
 }
@@ -90,7 +89,7 @@ function desktopEntry({ dir = stateDir(), home = os.homedir() } = {}) {
   const paths = runtimePaths(dir, "linux", home);
   const value = (text) => String(text).replace(/\n/g, " ");
   const exec = (text) => '"' + String(text).replace(/[\\"`$]/g, (char) => `\\${char}`) + '"';
-  return `[Desktop Entry]\nType=Application\nName=${value(APP_NAME)}\nComment=Computer connection for shapes.inc\nExec=${exec(paths.launcher)} open\nIcon=${value(paths.icon)}\nTerminal=false\nCategories=Utility;\nStartupNotify=false\n`;
+  return `[Desktop Entry]\nType=Application\nName=${value(DISPLAY_NAME)}\nComment=Computer connection for shapesSI\nExec=${exec(paths.launcher)} open\nIcon=${value(paths.icon)}\nTerminal=false\nCategories=Utility;\nStartupNotify=false\n`;
 }
 
 function serviceDefinition({ platform = process.platform, home = os.homedir(), dir = stateDir(), envPath = process.env.PATH || "", user = os.userInfo().username } = {}) {
@@ -112,11 +111,11 @@ function serviceDefinition({ platform = process.platform, home = os.homedir(), d
   };
   if (platform === "linux") return {
     file: path.join(home, ".config", "systemd", "user", `${LABEL}.service`),
-    content: `[Unit]\nDescription=shapes.inc Bridge\nAfter=network-online.target\n\n[Service]\nType=simple\nExecStart=${unitCommandQuote(node)} ${unitCommandQuote(cli)} daemon\nWorkingDirectory=%h\nEnvironment=${unitQuote(`PATH=${envPath}`)}\nEnvironment=${unitQuote(`SHAPES_BRIDGE_HOME=${dir}`)}\nEnvironment=SHAPES_BRIDGE_SYSTEMD_SERVICE=1\nRestart=always\nRestartSec=10\nUMask=0077\n\n[Install]\nWantedBy=default.target\n`,
+    content: `[Unit]\nDescription=${DISPLAY_NAME}\nAfter=network-online.target\n\n[Service]\nType=simple\nExecStart=${unitCommandQuote(node)} ${unitCommandQuote(cli)} daemon\nWorkingDirectory=%h\nEnvironment=${unitQuote(`PATH=${envPath}`)}\nEnvironment=${unitQuote(`SHAPES_BRIDGE_HOME=${dir}`)}\nEnvironment=SHAPES_BRIDGE_SYSTEMD_SERVICE=1\nRestart=always\nRestartSec=10\nUMask=0077\n\n[Install]\nWantedBy=default.target\n`,
   };
   if (platform === "win32") return {
     file: path.join(dir, "service-task.xml"),
-    content: `<?xml version="1.0" encoding="UTF-16"?>\n<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><RegistrationInfo><Description>shapes.inc Bridge</Description></RegistrationInfo><Triggers><LogonTrigger><Enabled>true</Enabled><UserId>${xml(user)}</UserId></LogonTrigger></Triggers><Principals><Principal id="Author"><UserId>${xml(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure><StartWhenAvailable>true</StartWhenAvailable></Settings><Actions Context="Author"><Exec><Command>${xml(node)}</Command><Arguments>${xml(`"${cli}" daemon --state-dir "${dir}"`)}</Arguments><WorkingDirectory>${xml(home)}</WorkingDirectory></Exec></Actions></Task>\n`,
+    content: `<?xml version="1.0" encoding="UTF-16"?>\n<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><RegistrationInfo><Description>${DISPLAY_NAME}</Description></RegistrationInfo><Triggers><LogonTrigger><Enabled>true</Enabled><UserId>${xml(user)}</UserId></LogonTrigger></Triggers><Principals><Principal id="Author"><UserId>${xml(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals><Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure><StartWhenAvailable>true</StartWhenAvailable></Settings><Actions Context="Author"><Exec><Command>${xml(node)}</Command><Arguments>${xml(`"${cli}" daemon --state-dir "${dir}"`)}</Arguments><WorkingDirectory>${xml(home)}</WorkingDirectory></Exec></Actions></Task>\n`,
   };
   throw new Error(`Background installation is not supported on ${platform}.`);
 }
@@ -196,7 +195,7 @@ function swapMacApp(staged, app) {
   fs.rmSync(previous, { recursive: true, force: true });
 }
 
-// Install exactly the helper embedded in shapes.inc. It is verified before
+// Install exactly the helper embedded in shapesSI. It is verified before
 // stopping an existing connection, and never falls back to a network download
 // or an unsigned local rebuild. Existing account and per-chat grants survive.
 function installBundledMacApp(bundle = path.resolve(__dirname, "../../..")) {

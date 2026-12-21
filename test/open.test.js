@@ -26,7 +26,7 @@ test("opening a paused install resumes it, restarts the service and reports the 
   assert.match(notices.at(-1), /^Connected\./);
 });
 
-test("opening without an account pairing sends the person to shapes.inc instead of starting anything", async () => {
+test("opening without an account pairing sends the person to shapesSI instead of starting anything", async () => {
   let started = 0, opened = 0;
   const result = await openApp({ readState: () => null, writeState: () => {}, startService: () => { started++; }, notifier: () => {}, opener: () => { opened++; } });
   assert.equal(result.action, "setup");
@@ -34,16 +34,16 @@ test("opening without an account pairing sends the person to shapes.inc instead 
   assert.equal(opened, 1);
 });
 
-test("the Computers page opens on shapes.inc", () => {
-  assert.equal(COMPUTERS_PAGE, "https://shapes.inc/settings/computers");
+test("the Computers page opens on shapesSI", () => {
+  assert.equal(COMPUTERS_PAGE, "https://shapessi.inc/settings/computers");
   const launches = [];
   const spawnProcess = (binary, args) => { launches.push([binary, args]); return { on() {}, unref() {} }; };
   openPage(undefined, { platform: "darwin", spawnProcess });
   openPage(undefined, { platform: "win32", spawnProcess });
   openPage(undefined, { platform: "linux", spawnProcess });
   assert.deepEqual(launches, [
-    ["open", ["https://shapes.inc/settings/computers"]],
-    ["rundll32.exe", ["url.dll,FileProtocolHandler", "https://shapes.inc/settings/computers"]],
-    ["xdg-open", ["https://shapes.inc/settings/computers"]],
+    ["open", ["https://shapessi.inc/settings/computers"]],
+    ["rundll32.exe", ["url.dll,FileProtocolHandler", "https://shapessi.inc/settings/computers"]],
+    ["xdg-open", ["https://shapessi.inc/settings/computers"]],
   ]);
 });

@@ -4,11 +4,11 @@ How the standalone install handles operating-system permissions, background star
 
 On macOS, `install` ends with one guided permission pass: the installed app asks
 for Accessibility and Screen Recording, triggers the Automation prompts for
-Finder and System Events, and opens the Full Disk Access pane with shapes.inc
+Finder and System Events, and opens the Full Disk Access pane with shapesSI
 Bridge already listed so it only has to be turned on. The installer shows the
 checklist and waits until everything is allowed (Enter skips; `--no-permissions`
 skips the pass). `permissions` repeats it any time. Grant access to the
-installed **shapes.inc Bridge** app for the standalone installation. The native
+installed **shapesSI Bridge** app for the standalone installation. The native
 shapesSI app instead runs its embedded Bridge under **ComputerConnectionHost**:
 enable that item under Privacy & Security → Accessibility. The native setup's
 **Show app in Finder** action reveals the exact bundled app if it must be added
@@ -28,7 +28,7 @@ The OS may require restarting the connection after a grant (`pause`, then
 subject to OS restrictions. The bridge does not bypass these protections.
 
 Background startup uses a macOS LaunchAgent (listed in Login Items as
-shapes.inc Bridge), Linux user systemd service, or Windows Task Scheduler task
+shapesSI Bridge), Linux user systemd service, or Windows Task Scheduler task
 in the signed-in user's interactive session. When the account removes this
 computer, the service stops and removes its own automatic startup; run `install`
 to connect it again.

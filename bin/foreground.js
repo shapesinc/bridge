@@ -3,7 +3,7 @@
 
 // shapesSI Bridge — give your shapes hands on your own computer, with your consent.
 //
-//   npx github:shapesinc/bridge
+//   npx github:shapesSI/bridge
 //
 // Starts a token-locked local server, opens a temporary public tunnel, and
 // prints connection details for the private Connect Computer dialog. Every action prints

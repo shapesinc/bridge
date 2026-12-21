@@ -1,4 +1,5 @@
 "use strict";
+const { DOMAIN } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -87,9 +88,10 @@ test("account credentials are atomically stored with private filesystem modes", 
   }
 });
 
-test("macOS app bundle is a visible app: shapes.inc name, icon, hidden Dock item", () => {
+test("macOS app bundle is a visible app: shapesSI name, icon, hidden Dock item", () => {
   const plist = infoPlist();
   assert.match(plist, /<key>CFBundleIdentifier<\/key><string>inc\.shapes\.bridge<\/string>/);
+  assert.match(plist, /<key>CFBundleDisplayName<\/key><string>shapesSI Bridge<\/string>/);
   assert.match(plist, /<key>CFBundleName<\/key><string>shapes\.inc Bridge<\/string>/);
   assert.match(plist, /<key>CFBundleIconFile<\/key><string>shapes\.inc Bridge<\/string>/);
   assert.match(plist, /<key>LSUIElement<\/key><true\/>/);
@@ -99,19 +101,19 @@ test("macOS app bundle is a visible app: shapes.inc name, icon, hidden Dock item
   assert.ok(compareVersions("0.2.0", "0.1.9") > 0 && compareVersions("0.2.0", "0.2.0") === 0 && compareVersions("0.2.0", "1.0") < 0);
   assert.match(plist, /NSAppleEventsUsageDescription/);
   // A custom state directory keeps its own app beside it instead of ~/Applications.
-  assert.equal(runtimePaths("/tmp/custom", "darwin", "/Users/A & B").app, "/tmp/custom/shapes.inc Bridge.app");
-  assert.equal(runtimePaths("/Users/A & B/.shapes-bridge", "darwin", "/Users/A & B").app, "/Users/A & B/Applications/shapes.inc Bridge.app");
+  assert.equal(runtimePaths("/tmp/custom", "darwin", "/Users/A & B").app, `/tmp/custom/${APP_NAME}.app`);
+  assert.equal(runtimePaths("/Users/A & B/.shapes-bridge", "darwin", "/Users/A & B").app, `/Users/A & B/Applications/${APP_NAME}.app`);
 });
 
-test("Linux launcher entry and renamed runners carry the shapes.inc name", () => {
+test("Linux and Windows display the new name while installed runner paths stay stable", () => {
   const entry = desktopEntry({ dir: '/home/a "b"/.shapes-bridge', home: '/home/a "b"' });
-  assert.match(entry, /^Name=shapes\.inc Bridge$/m);
+  assert.match(entry, /^Name=shapesSI Bridge$/m);
   assert.match(entry, /^Exec="\/home\/a \\"b\\"\/\.shapes-bridge\/shapes-bridge" open$/m);
   assert.match(entry, /^Icon=\/home\/a "b"\/\.shapes-bridge\/runtime\/shapes\.inc Bridge\.png$/m);
-  assert.equal(path.basename(runtimePaths("/home/x/.shapes-bridge", "linux", "/home/x").node), "shapes.inc-bridge");
-  assert.equal(path.basename(runtimePaths("C:/Users/x/.shapes-bridge", "win32", "C:/Users/x").node), "shapes.inc Bridge.exe");
-  assert.match(serviceDefinition({ platform: "linux", home: "/home/x", dir: "/home/x/.shapes-bridge" }).content, /Description=shapes\.inc Bridge/);
-  assert.match(serviceDefinition({ platform: "win32", home: "C:/Users/x", dir: "C:/Users/x/.shapes-bridge" }).content, /<Description>shapes\.inc Bridge<\/Description>/);
+  assert.equal(path.basename(runtimePaths("/home/x/.shapes-bridge", "linux", "/home/x").node), `${DOMAIN}-bridge`);
+  assert.equal(path.basename(runtimePaths("C:/Users/x/.shapes-bridge", "win32", "C:/Users/x").node), `${APP_NAME}.exe`);
+  assert.match(serviceDefinition({ platform: "linux", home: "/home/x", dir: "/home/x/.shapes-bridge" }).content, /Description=shapesSI Bridge/);
+  assert.match(serviceDefinition({ platform: "win32", home: "C:/Users/x", dir: "C:/Users/x/.shapes-bridge" }).content, /<Description>shapesSI Bridge<\/Description>/);
 });
 
 test("macOS helper assembly includes process shutdown and scoped command modules with their callers", () => {
@@ -166,7 +168,7 @@ test("macOS app bundle build stages, swaps, signs, and the launcher runs the bun
     fs.writeFileSync(paths.cli, 'process.stdout.write(JSON.stringify(process.argv.slice(2)));');
     const plain = spawnSync(paths.appExecutable, [], { encoding: "utf8" });
     assert.equal(plain.stdout, '["open"]'); // legacy bundle, no GUI included
-    const controls = path.join(paths.app, "Contents/MacOS/shapes.inc Bridge Controls");
+    const controls = path.join(paths.app, `Contents/MacOS/${APP_NAME} Controls`);
     fs.writeFileSync(controls, '#!/bin/sh\nprintf "native controls"\n', { mode: 0o755 });
     for (const args of [[], ["-psn_0_123"], ["desktop-ui"]]) {
       const opened = spawnSync(paths.appExecutable, args, { encoding: "utf8" });

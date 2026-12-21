@@ -6,7 +6,7 @@ const path = require("node:path");
 const https = require("node:https");
 const { spawnSync } = require("node:child_process");
 
-const RUNTIME_ARCHIVE = "https://github.com/shapesinc/bridge/archive/refs/heads/main.tar.gz";
+const RUNTIME_ARCHIVE = "https://github.com/shapesSI/bridge/archive/refs/heads/main.tar.gz";
 
 function download(url, destination, redirects = 5) {
   return new Promise((resolve, reject) => {

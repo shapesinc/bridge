@@ -6,8 +6,8 @@ The standalone Bridge release and the shapesSI native-app release are separate
 deliverables. Merging Bridge or publishing a native app does **not** publish the
 standalone GitHub asset. This repository currently automates CI only, with no
 automatic release workflow or npm-registry publication contract. Source installs
-and updates fetch `main`; signed macOS installation downloads
-`shapes.inc-Bridge-macos.zip` from the latest GitHub release.
+and updates fetch `main`; signed macOS installation downloads the
+macOS ZIP from the latest GitHub release.
 
 Use the following coordinated sequence after release authorization:
 
@@ -19,7 +19,7 @@ Use the following coordinated sequence after release authorization:
 2. Under the machine-wide build lock, run `scripts/build-mac-release.sh` on a Mac
    with the authorized Developer ID certificate and notarytool profile. It
    verifies downloads, builds both Mac architectures, signs with hardened
-   runtime, notarizes/staples, and writes `dist/shapes.inc-Bridge-macos.zip` and
+   runtime, notarizes/staples, and writes the macOS ZIP in `dist/` and
    its `.sha256` file. Do not use `SKIP_NOTARIZE=1` for public distribution.
    Alternatively, reuse the unchanged helper from a completed native release
    built from the exact reviewed Bridge commit/version. Verify its accepted
@@ -49,7 +49,7 @@ Use the following coordinated sequence after release authorization:
 
 Version/docs-only release work adds **$0/day** in AI calls or context. Runtime
 changes still require their affected integration and user-flow checks; packaging
-checks do not replace them. See [AGENTS.md](https://github.com/shapesinc/bridge/blob/main/AGENTS.md)
+checks do not replace them. See [AGENTS.md](https://github.com/shapesSI/bridge/blob/main/AGENTS.md)
 for contributor rules.
 
 The release now also builds the native **Computer connection** window and

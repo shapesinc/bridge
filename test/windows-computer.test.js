@@ -1,4 +1,5 @@
 "use strict";
+const { COMPUTER_HOST } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -16,12 +17,12 @@ test("Windows computer availability requires its actual packaged executable", ()
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-computer-package-"));
   try {
     const binary = nativePath("win32", path.join(directory, "node.exe"));
-    assert.equal(path.basename(binary), "shapes.inc Bridge Computer.exe");
+    assert.equal(path.basename(binary), `${COMPUTER_HOST}.exe`);
     assert.equal(createComputerControl({ platform: "win32", binary }).available(), false);
     fs.writeFileSync(binary, "synthetic package fixture");
     assert.equal(createComputerControl({ platform: "win32", binary }).available(), true);
     assert.equal(createComputerControl({ platform: "linux", binary }).available(), false);
-    assert.equal(path.basename(nativePath("darwin", path.join(directory, "node"))), "shapes.inc Bridge Computer");
+    assert.equal(path.basename(nativePath("darwin", path.join(directory, "node"))), COMPUTER_HOST);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
 

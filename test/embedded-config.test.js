@@ -1,4 +1,5 @@
 "use strict";
+const { DEFAULT_API } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
@@ -8,7 +9,7 @@ const path = require("node:path");
 const { embeddedApiOrigin } = require("../src/embedded-config");
 
 const invalid = [
-  "", null, 8040, "https://api.shapes.inc/", "https://api.shapes.inc:443",
+  "", null, 8040, `${DEFAULT_API}/`, `${DEFAULT_API}:443`,
   "https://other.example", "http://other.example:8040", "https://127.0.0.1:8040",
   "http://127.0.0.1", "http://127.0.0.1:0", "http://127.0.0.1:65536",
   "http://127.0.0.1:08040", "http://127.0.0.1:+8040", "http://127.0.0.1:8e3",
@@ -22,8 +23,8 @@ const invalid = [
 ];
 
 test("embedded API defaults to production and accepts only explicit literal loopback origins", () => {
-  assert.equal(embeddedApiOrigin(), "https://api.shapes.inc");
-  assert.equal(embeddedApiOrigin("https://api.shapes.inc"), "https://api.shapes.inc");
+  assert.equal(embeddedApiOrigin(), DEFAULT_API);
+  assert.equal(embeddedApiOrigin(DEFAULT_API), DEFAULT_API);
   for (const port of [1, 80, 8080, 8040, 65535]) {
     const origin = `http://127.0.0.1:${port}`;
     assert.equal(embeddedApiOrigin(origin), origin);

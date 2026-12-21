@@ -49,7 +49,7 @@ jobs:
         shell: pwsh
         run: |
           $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
-          $output = Join-Path $env:RUNNER_TEMP 'shapes.inc Bridge Job.exe'
+          $output = Join-Path $env:RUNNER_TEMP (node -p "require('./src/identity').JOB_HOST")
           $source = Join-Path $PWD 'scripts\windows\JobHost.cs'
           & $compiler /nologo /optimize+ /target:winexe /platform:x64 "/out:$output" $source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -74,7 +74,7 @@ jobs:
           New-Item -ItemType Directory -Path $nodeDir | Out-Null
           $node = Join-Path $nodeDir 'node.exe'
           Copy-Item (Get-Command node).Source $node
-          Copy-Item $env:SHAPES_TEST_JOB_HOST (Join-Path $nodeDir 'shapes.inc Bridge Job.exe')
+          Copy-Item $env:SHAPES_TEST_JOB_HOST (Join-Path $nodeDir (node -p "require('./src/identity').JOB_HOST"))
           $env:SHAPES_TEST_PROCESS_SNAPSHOT = $snapshot
           $env:SHAPES_BUNDLED_CODEX_BINARY = Join-Path $env:RUNNER_TEMP 'codex-runtime/x64/bin/codex-app-server.exe'
           $env:SHAPES_CANARY_REPORT = Join-Path $env:RUNNER_TEMP 'windows-input-replay.json'
@@ -88,7 +88,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          $helper = Join-Path $env:RUNNER_TEMP 'shapes.inc Bridge Computer.exe'
+          $helper = Join-Path $env:RUNNER_TEMP (node -p "require('./src/identity').COMPUTER_HOST + '.exe'")
           ./scripts/windows/build-computer.ps1 -OutputPath $helper
           $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
           $fixture = Join-Path $env:RUNNER_TEMP 'ComputerFixture.exe'

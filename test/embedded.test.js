@@ -1,4 +1,5 @@
 "use strict";
+const { DEFAULT_API } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createEmbeddedController } = require("../src/embedded");
@@ -27,7 +28,7 @@ function fixture(options = {}) {
   const complete = (attemptId = "attempt-1") => controller.completeConnect({ attemptId });
   return { controller, state, calls, runtime, time, heartbeat, account, begin, complete };
 }
-const saved = (overrides = {}) => ({ mode: "embedded", api: "https://api.shapes.inc", owner_user_id: "owner-a", device_id: DEVICE, device_token: TOKEN, name: "Laptop", paused: false, ...overrides });
+const saved = (overrides = {}) => ({ mode: "embedded", api: DEFAULT_API, owner_user_id: "owner-a", device_id: DEVICE, device_token: TOKEN, name: "Laptop", paused: false, ...overrides });
 const rejectsCode = (promise, code) => assert.rejects(promise, (error) => error.code === code);
 
 test("original composition: verify account, pair, approve, connect, named permission, disconnect", async () => {

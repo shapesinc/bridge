@@ -2,7 +2,7 @@
 
 const os = require("node:os");
 
-const DEFAULT_API = "https://api.shapes.inc";
+const { DEFAULT_API } = require("./identity");
 
 function validateApi(value) {
   const url = new URL(value);

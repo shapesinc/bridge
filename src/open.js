@@ -4,7 +4,7 @@
 // should do, from the saved local state alone. No network, no account calls.
 const { spawn } = require("node:child_process");
 
-const COMPUTERS_PAGE = "https://shapes.inc/settings/computers";
+const COMPUTERS_PAGE = "https://shapessi.inc/settings/computers";
 
 function describeOpenAction(config) {
   if (!config?.device_token) return { action: "setup", message: "This computer is not connected yet. Finish setup from the Computers page in shapesSI.", openPage: true };
@@ -23,8 +23,8 @@ function notify(message, { platform = process.platform, spawnProcess = spawn } =
   };
   if (platform === "darwin") {
     const quoted = String(message).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-    run("/usr/bin/osascript", ["-e", `display notification "${quoted}" with title "shapes.inc Bridge"`]);
-  } else if (platform === "linux") run("notify-send", ["shapes.inc Bridge", String(message)]);
+    run("/usr/bin/osascript", ["-e", `display notification "${quoted}" with title "shapesSI Bridge"`]);
+  } else if (platform === "linux") run("notify-send", ["shapesSI Bridge", String(message)]);
 }
 
 function openPage(url = COMPUTERS_PAGE, { platform = process.platform, spawnProcess = spawn } = {}) {

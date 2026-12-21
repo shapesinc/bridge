@@ -1,10 +1,10 @@
 #!/bin/bash
-# Build, sign, notarize and staple the macOS shapes.inc Bridge app, then zip it
+# Build, sign, notarize and staple the macOS shapesSI Bridge app, then zip it
 # as the GitHub release asset the installer downloads (SIGNED_APP_URL in
 # src/service.js). Run on a Mac with the Circle Labs Developer ID certificate
 # and a notarytool keychain profile.
 #
-#   scripts/build-mac-release.sh            # dist/shapes.inc-Bridge-macos.zip
+#   scripts/build-mac-release.sh            # macOS release archive
 #   NODE_VERSION=v22.23.4 scripts/build-mac-release.sh
 #
 # Environment: SIGNING_IDENTITY, NOTARYTOOL_PROFILE, NODE_VERSION, SKIP_NOTARIZE=1.
@@ -14,11 +14,12 @@ cd "$(dirname "$0")/.."
 NODE_VERSION="${NODE_VERSION:-v22.23.4}"
 SIGNING_IDENTITY="${SIGNING_IDENTITY:-Developer ID Application: Circle Labs, Inc. (GMW3D75476)}"
 NOTARYTOOL_PROFILE="${NOTARYTOOL_PROFILE:-notarytool-profile}"
-APP_NAME="shapes.inc Bridge"
+APP_NAME="$(node -p "require('./src/identity').APP_NAME")"
+ARCHIVE="$(node -p "require('./src/identity').MAC_ARCHIVE")"
 DIST="$PWD/dist"
 CACHE="${NODE_CACHE_DIR:-$HOME/.cache/shapes-bridge-node}"
 mkdir -p "$DIST" "$CACHE"
-rm -rf "$DIST/$APP_NAME.app" "$DIST/shapes.inc-Bridge-macos.zip"
+rm -rf "$DIST/$APP_NAME.app" "$DIST/$ARCHIVE"
 
 echo "==> Node $NODE_VERSION (arm64 + x64 → universal)"
 for arch in arm64 x64; do
@@ -108,6 +109,6 @@ if [ "${SKIP_NOTARIZE:-0}" != "1" ]; then
 fi
 
 echo "==> Package"
-ditto -c -k --keepParent "$DIST/$APP_NAME.app" "$DIST/shapes.inc-Bridge-macos.zip"
-shasum -a 256 "$DIST/shapes.inc-Bridge-macos.zip" | tee "$DIST/shapes.inc-Bridge-macos.zip.sha256"
-echo "Release asset: $DIST/shapes.inc-Bridge-macos.zip"
+ditto -c -k --keepParent "$DIST/$APP_NAME.app" "$DIST/$ARCHIVE"
+shasum -a 256 "$DIST/$ARCHIVE" | tee "$DIST/$ARCHIVE.sha256"
+echo "Release asset: $DIST/$ARCHIVE"

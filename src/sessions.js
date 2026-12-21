@@ -129,7 +129,7 @@ async function startSessionTurn(body) {
     const last = session.jobs.length ? publicStatus(session.jobs.at(-1)) : null;
     if (!existing && last && !TERMINAL.has(last.state)) throw error("This session already has an active turn. Wait or cancel before sending another.", 409);
     if (!existing && session.jobs.length >= 5000) throw error("This session reached its local turn limit. Create a new session.", 409);
-    if (!bundledRuntime().available) throw error("The built-in runtime is unavailable. Update shapes.inc on this computer.", 409);
+    if (!bundledRuntime().available) throw error("The built-in runtime is unavailable. Update shapesSI on this computer.", 409);
     const { deliveredInputContext, ...resume } = sessionResumeContext(session);
     session.pending_request = requestKey;
     save(session);

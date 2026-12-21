@@ -84,8 +84,8 @@ test("Windows actual screenshot and one-use mouse/Unicode/key actions affect onl
   assert.ok(initial.width > 0 && initial.width <= 1600 && initial.height > 0 && initial.height <= 1600);
   assert.match(initial.frontmost.window_id, /^[1-9][0-9]*$/);
   assert.match(initial.scroll_delta_unit, /120/);
-  await action("type", { text: "shapes.inc π 😀" });
-  await until(state, value => value.text === "shapes.inc π 😀", "Unicode typing persisted in fixture");
+  await action("type", { text: "shapesSI π 😀" });
+  await until(state, value => value.text === "shapesSI π 😀", "Unicode typing persisted in fixture");
   await action("press_key", { keys: ["CTRL", "A"] });
   await action("type", { text: "replacement" });
   await until(state, value => value.text === "replacement", "keyboard chord selected old text");
