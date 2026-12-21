@@ -82,8 +82,11 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
       void flushEvents();
     },
   });
+  // Only a `watch` list changes anything. No `watch` (an older shapesSI, or one that couldn't look it up
+  // this time) keeps what is running, so a blip never stops the watcher mid-call and loses the call's end.
   const applyWatch = (watch) => {
-    if (Array.isArray(watch) && watch.includes("calls")) calls.start();
+    if (!Array.isArray(watch)) return;
+    if (watch.includes("calls")) calls.start();
     else calls.stop();
   };
   const shutdown = () => { stopping = true; wake?.(); calls.stop(); tunnel?.child.kill(); server?.closeAllConnections?.(); server?.close(); awake?.stop(); lid?.stop(); };
@@ -156,7 +159,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
               if (stopping || tunnelExited) break;
               const reply = await request(config.api, "/devices/heartbeat", { bridge_url: tunnel.url, token, permissions: permissionState }, config.device_token);
               registeredEndpoint = { bridge_url: tunnel.url, token };
-              // An older shapesSI answer has no `watch`: watch nothing.
+              // An older shapesSI answer has no `watch`, so it never starts a watcher.
               applyWatch(reply?.watch);
               void flushEvents();
               warmupMs = INITIAL_TUNNEL_WARMUP_MS;

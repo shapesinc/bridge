@@ -35,7 +35,7 @@ function classify(line) {
 // Turns classified log lines into call events. Pure: tests drive it directly.
 function callTracker({ now = () => Date.now(), newId = () => `call-${crypto.randomUUID()}` } = {}) {
   let active = null;
-  return (signal) => {
+  const track = (signal) => {
     const at = now();
     if (active && at - active.started > STALE_CALL_MS) active = null;
     if (signal === "incoming") {
@@ -52,6 +52,10 @@ function callTracker({ now = () => Date.now(), newId = () => `call-${crypto.rand
     }
     return null;
   };
+  // Lines missed while the log was not being read (stopped, restarting) may include a call's end. Without
+  // this, a call in progress then would swallow every ring for the next four hours as "call waiting".
+  track.reset = () => { active = null; };
+  return track;
 }
 
 function callWatcher({ onEvent, log = () => {}, platform = process.platform, spawn = spawnProcess,
@@ -63,6 +67,7 @@ function callWatcher({ onEvent, log = () => {}, platform = process.platform, spa
   const launch = () => {
     timer = null;
     if (!running) return;
+    track.reset();
     let buffer = "";
     try {
       child = spawn(LOG, ["stream", "--style", "ndjson", "--level", "default", "--predicate", PREDICATE],

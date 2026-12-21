@@ -7,9 +7,10 @@ Bridge can report a few things that happen on the computer, so a chat's hook can
 Nothing runs unless shapesSI asks. Each heartbeat answer (`POST /bridge/devices/heartbeat`) may carry `watch`, a list of what to watch:
 
 - `["calls"]`: start the call watcher (if it is not running).
-- anything else, or no `watch` at all: stop it.
+- a list without `"calls"` (such as `[]`): stop it.
+- no `watch` at all: keep doing what it was doing.
 
-shapesSI asks only while the account has a hook that wants these events. An older shapesSI answer has no `watch`, so an older backend never starts a watcher.
+shapesSI asks only while the account has a hook that wants these events. It leaves `watch` out when it couldn't look that up this time, so a short backend problem never stops a watcher in the middle of a call. An older shapesSI answer has no `watch`, so an older backend never starts a watcher.
 
 ## Phone calls (macOS)
 
@@ -32,4 +33,4 @@ Events go to `POST /bridge/devices/events` with the device token: `{ "events": [
 
 - The log line text is the system's, not a public API. A macOS update can change it; then no events arrive until the matcher is updated.
 - A call that only rings on the iPhone (the Mac is asleep, or Calls on Other Devices is off) is not seen.
-- A call that never reports its end is forgotten after four hours.
+- A call that never reports its end is forgotten after four hours, or as soon as the log process starts again (lines from while it wasn't running are not read, so that call's end is not sent).

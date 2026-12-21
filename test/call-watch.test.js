@@ -70,9 +70,15 @@ test("the watcher reads the system log only while asked, and only on macOS", asy
   assert.deepEqual(events.map((e) => [e.kind, e.id]), [["call_started", "call-a"], ["call_ended", "call-a"]]);
 
   // The log process restarting (sleep, updates) is followed while still asked.
+  children[0].stdout.write(RING + "\n");
+  await new Promise((resolve) => setImmediate(resolve));
   children[0].emit("exit", 0);
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(children.length, 2);
+  // The end of the call that rang before the restart was never read: the next ring is a new call, not call waiting.
+  children[1].stdout.write(RING + "\n");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events.map((e) => e.kind), ["call_started", "call_ended", "call_started", "call_started"]);
   watcher.stop();
   assert.equal(children[1].killed, true);
   await new Promise((resolve) => setTimeout(resolve, 30));
@@ -100,10 +106,13 @@ test("the daemon starts and stops the watcher from the heartbeat answer and send
   const controller = new AbortController();
   const calls = [];
   let watcher;
-  const answers = [{ watch: ["calls"] }, { watch: ["calls"] }, {}];
+  // Asked, asked again, a lookup blip (no `watch`), then told to stop.
+  const answers = [{ watch: ["calls"] }, { watch: ["calls"] }, {}, { watch: [] }];
+  const order = [];
   const request = async (api, route, body) => {
     calls.push([route, body]);
     if (route === "/devices/heartbeat") {
+      order.push(watcher?.running ? "running" : "idle");
       const answer = answers.shift() ?? {};
       if (!answers.length) setImmediate(() => controller.abort());
       return { success: true, ...answer };
@@ -128,7 +137,8 @@ test("the daemon starts and stops the watcher from the heartbeat answer and send
     },
   });
   assert.equal(watcher.started, 1, "asked twice, started once");
-  assert.equal(watcher.stopped, 1, "an answer without calls stops it");
+  assert.equal(watcher.stopped, 1, "only a list without calls stops it");
+  assert.deepEqual(order, ["idle", "running", "running", "running"], "an answer without watch keeps it running");
   const sent = calls.filter(([route]) => route === "/devices/events");
   assert.deepEqual(sent.map(([, body]) => body.events.map((e) => e.kind)), [["call_started"]]);
 });
