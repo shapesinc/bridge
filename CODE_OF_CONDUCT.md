@@ -8,7 +8,7 @@ acceptable in issues, pull requests, reviews or any other project space.
 
 ## Reporting
 
-If you see or experience unacceptable behavior, email **hi@shapes.inc**.
+If you see or experience unacceptable behavior, email **hi@shapessi.inc**.
 Reports are handled privately by the shapesSI team, and we won't share who
 reported without their permission.
 

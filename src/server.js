@@ -76,7 +76,7 @@ const CAPABILITIES = {
 };
 
 // Session routes refuse anything they don't name. A scope comes only from the
-// shapes.inc server, so a 404 never says whether another chat has the session.
+// shapesSI server, so a 404 never says whether another chat has the session.
 function sessionError(res, err) {
   if (err.errorType === "agent_unavailable") return sendJson(res, 409,
     { error: err.message, error_type: err.errorType, started: false, agents: err.agents });

@@ -1,4 +1,5 @@
 "use strict";
+const { JOB_HOST } = require("./identity");
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,7 +9,7 @@ const cleanupReceipts = new WeakMap();
 function jobHostPath({ platform = process.platform, executable = process.execPath, sourceDirectory = __dirname,
   exists = fs.existsSync, compile = () => require("./windows-job").ensureWindowsJobHost() } = {}) {
   const paths = platform === "win32" ? path.win32 : path;
-  const installed = paths.join(paths.dirname(executable), "shapes.inc Bridge Job.exe");
+  const installed = paths.join(paths.dirname(executable), JOB_HOST);
   if (platform !== "win32" || exists(installed)) return installed;
   // The desktop app's manifest is its installed-runtime identity. Missing
   // signed bundle resources must never trigger a local compilation fallback.

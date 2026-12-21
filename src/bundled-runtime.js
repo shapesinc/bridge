@@ -54,7 +54,7 @@ function launchConfiguration(gateway) {
   environment.SHAPES_RUNTIME_TOKEN = token;
   const config = {
     model_provider: "shapes", model: gateway.model,
-    "model_providers.shapes.name": "shapes.inc",
+    "model_providers.shapes.name": "shapesSI",
     "model_providers.shapes.base_url": gateway.base_url,
     "model_providers.shapes.env_key": "SHAPES_RUNTIME_TOKEN",
     "model_providers.shapes.wire_api": "responses",

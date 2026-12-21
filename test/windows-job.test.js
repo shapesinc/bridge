@@ -1,4 +1,5 @@
 "use strict";
+const { JOB_HOST } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -12,7 +13,7 @@ test("standalone helper compilation is local, bounded, source-versioned and reus
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const source = path.join(directory, "source.cs"); fs.writeFileSync(source, "first source");
   const previousCache = path.join(directory, crypto.createHash("sha256").update("first source").digest("hex"));
-  fs.mkdirSync(previousCache); fs.writeFileSync(path.join(previousCache, "shapes.inc Bridge Job.exe"), "old console executable");
+  fs.mkdirSync(previousCache); fs.writeFileSync(path.join(previousCache, JOB_HOST), "old console executable");
   const calls = [];
   const compile = (file, args, options) => {
     calls.push({ file, args, options });
@@ -21,7 +22,7 @@ test("standalone helper compilation is local, bounded, source-versioned and reus
   const options = { directory, source, compile, systemRoot: "C:\\Windows" };
   const first = ensureWindowsJobHost(options);
   assert.notEqual(path.dirname(first), previousCache, "source-only console cache must not satisfy the GUI build contract");
-  assert.equal(fs.readFileSync(path.join(previousCache, "shapes.inc Bridge Job.exe"), "utf8"), "old console executable");
+  assert.equal(fs.readFileSync(path.join(previousCache, JOB_HOST), "utf8"), "old console executable");
   assert.equal(ensureWindowsJobHost(options), first); assert.equal(calls.length, 1);
   assert.equal(calls[0].file, "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe");
   assert.equal(calls[0].options.shell, false); assert.equal(calls[0].options.timeout, 20000);

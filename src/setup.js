@@ -17,7 +17,7 @@ function allGranted(permissions = {}) {
 
 async function guidedPermissionSetup({ readState, writeState, log, platform = process.platform, timeoutMs = 5 * 60 * 1000, pollMs = 2000, skip, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
   if (platform !== "darwin") { log("No system permissions to set up on this computer."); return readState("status")?.permissions || {}; }
-  log("Setting up computer permissions. macOS will ask for:\n  Keyboard & mouse (Accessibility)\n  Screen recording\n  App control (Automation for Finder and System Events)\n  Protected files: turn on shapes.inc Bridge in the Full Disk Access pane that opens\nApprove each one; this waits until they are all set." + (skip ? " Press Enter to continue without the rest." : ""));
+  log("Setting up computer permissions. macOS will ask for:\n  Keyboard & mouse (Accessibility)\n  Screen recording\n  App control (Automation for Finder and System Events)\n  Protected files: turn on shapesSI Bridge in the Full Disk Access pane that opens\nApprove each one; this waits until they are all set." + (skip ? " Press Enter to continue without the rest." : ""));
   writeState("permission-request", {});
   const deadline = Date.now() + timeoutMs;
   let shown = "";
@@ -38,7 +38,7 @@ async function guidedPermissionSetup({ readState, writeState, log, platform = pr
     const next = PERMISSIONS.find((key) => permissions[key] && permissions[key] !== "granted" && permissions[key] !== "unsupported" && !opened.has(key));
     if (next) {
       opened.add(next);
-      log(`Turn on shapes.inc Bridge under ${LABELS[next]} in the System Settings pane that opens.`);
+      log(`Turn on shapesSI Bridge under ${LABELS[next]} in the System Settings pane that opens.`);
       writeState("permission-request", { permission: next });
     } else writeState("permission-request", { probe: true });
   }

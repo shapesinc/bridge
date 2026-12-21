@@ -61,7 +61,7 @@ to the Windows key, while `CTRL`, `ALT` and `SHIFT` retain their native meanings
 
 Run `build-computer.ps1 -OutputPath <new-absolute-exe-path>` on Windows with the
 .NET Framework 4.x x64 compiler. The source is C#5 compatible and references only
-installed framework assemblies. Install `shapes.inc Bridge Computer.exe` beside
+installed framework assemblies. Install the computer helper (`COMPUTER_HOST` with the `.exe` extension in `src/identity.js`) beside
 the bundled Node executable. The native-app release must sign this helper along
 with the rest of the package; the build script does not sign or publish it.
 

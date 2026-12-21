@@ -1,4 +1,5 @@
 "use strict";
+const { JOB_HOST } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -14,7 +15,7 @@ async function fixture(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-command-"));
   const node = path.join(directory, "node.exe");
   fs.copyFileSync(process.execPath, node);
-  fs.copyFileSync(process.env.SHAPES_TEST_JOB_HOST, path.join(directory, "shapes.inc Bridge Job.exe"));
+  fs.copyFileSync(process.env.SHAPES_TEST_JOB_HOST, path.join(directory, JOB_HOST));
   const owned = new Set();
   // execFile has observed process/stdio closure before run() returns. Windows
   // can retain the executable mapping briefly after that notification.
@@ -73,7 +74,7 @@ test("successful Windows background launch survives its command and ends with th
   fs.writeFileSync(script, `[IO.File]::WriteAllText('${marker.replaceAll("'", "''")}', 'started')\nStart-Sleep -Seconds 30`);
   const cmd = `$child = Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile', '-File', '"${script.replaceAll("'", "''")}"') -WindowStyle Hidden -PassThru\nWrite-Output $child.Id`;
   const source = "require(process.argv[1]).runCommand(JSON.parse(process.argv[2])).then(result=>{const fs=require('node:fs'),file=process.argv[3];fs.writeFileSync(file+'.tmp',JSON.stringify(result));fs.renameSync(file+'.tmp',file);setInterval(()=>{},1000)},()=>process.exit(1))";
-  const runtime = f.own(spawn(path.join(f.directory, "shapes.inc Bridge Job.exe"), ["--parent-pid", String(process.pid), "--", path.join(f.directory, "node.exe"), "-e", source,
+  const runtime = f.own(spawn(path.join(f.directory, JOB_HOST), ["--parent-pid", String(process.pid), "--", path.join(f.directory, "node.exe"), "-e", source,
     path.resolve(__dirname, "../src/server.js"), JSON.stringify({ cmd, cwd: f.directory }), receipt],
     { stdio: "ignore", windowsHide: true, env: { ...process.env, SHAPES_BRIDGE_HOME: path.join(f.directory, "state") } }));
   await waitFor(() => fs.existsSync(receipt) && fs.existsSync(marker));
@@ -98,7 +99,7 @@ for (const cancellation of [false, true]) {
     // Keep the enclosing runtime alive after runCommand settles, so it cannot
     // conceal an escaped descendant by cleaning up the command for this test.
     const source = "const fs=require('node:fs'),controller=new AbortController();const timer=process.argv[4]?setInterval(()=>{if(fs.existsSync(process.argv[4]))controller.abort()},25):null;require(process.argv[1]).runCommand({...JSON.parse(process.argv[2]),signal:controller.signal}).then(result=>{clearInterval(timer);const file=process.argv[3];fs.writeFileSync(file+'.tmp',JSON.stringify(result));fs.renameSync(file+'.tmp',file);setInterval(()=>{},1000)},()=>process.exit(1));";
-    f.own(spawn(path.join(f.directory, "shapes.inc Bridge Job.exe"), ["--parent-pid", String(process.pid), "--", path.join(f.directory, "node.exe"), "-e", source,
+    f.own(spawn(path.join(f.directory, JOB_HOST), ["--parent-pid", String(process.pid), "--", path.join(f.directory, "node.exe"), "-e", source,
       path.resolve(__dirname, "../src/server.js"), JSON.stringify(command), resultFile, cancellation ? cancelFile : ""],
     { stdio: "ignore", windowsHide: true, env: { ...process.env, SHAPES_BRIDGE_HOME: path.join(f.directory, "state") } }));
     await waitFor(() => fs.existsSync(started) && fs.existsSync(pidsFile) && !alive(JSON.parse(fs.readFileSync(pidsFile, "utf8")).leader));

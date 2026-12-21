@@ -283,7 +283,7 @@ function createSingleCodexRpcSession({ executable, cwd, sandbox = "read-only", o
     });
     startupTimer = setTimeout(() => fail(timeoutError()), startupTimeoutMs);
     try {
-      await rpc("initialize", { clientInfo: { name: "shapes_bridge", title: "shapes.inc", version: "0.1.0" },
+      await rpc("initialize", { clientInfo: { name: "shapes_bridge", title: "shapesSI", version: "0.1.0" },
         capabilities: { experimentalApi: true, extensions: { "openai/form": {} } } });
       write({ method: "initialized", params: {} });
       if (requiredAccountType) {

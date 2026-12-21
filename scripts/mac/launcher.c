@@ -1,4 +1,4 @@
-// shapes.inc Bridge app launcher (the bundle's main executable).
+// shapesSI Bridge app launcher (the bundle's main executable).
 //
 // Finder, Spotlight and launchd all start this tiny signed program. It runs the
 // native controls on an ordinary app launch; explicit CLI arguments are
@@ -36,24 +36,29 @@ int main(int argc, char **argv) {
   if (_NSGetExecutablePath(executable, &size) != 0) return 70;
   char resolved[PATH_MAX];
   if (!realpath(executable, resolved)) return 70;
+  // Native helpers share the installed launcher name, even on older builds.
+  const char *name = strrchr(resolved, '/');
+  if (!name || !name[1]) return 70;
+  char launcher[PATH_MAX];
+  if (strlcpy(launcher, name + 1, sizeof(launcher)) >= sizeof(launcher)) return 70;
   char *dir = dirname(resolved);
   int explicit_controls = argc > 1 && strcmp(argv[1], "desktop-ui") == 0;
   int app_launch = argc == 1 || (argc == 2 && strncmp(argv[1], "-psn", 4) == 0);
   if (explicit_controls || app_launch) {
     char controls[PATH_MAX];
-    snprintf(controls, sizeof(controls), "%s/shapes.inc Bridge Controls", dir);
+    if (snprintf(controls, sizeof(controls), "%s/%s Controls", dir, launcher) >= (int)sizeof(controls)) return 70;
     // Launch Services drops custom arguments from sandboxed Catalyst callers.
     // A shipped GUI bundle must therefore open its controls without arguments.
     // Older locally assembled bundles without Controls retain their CLI default.
     if (explicit_controls || access(controls, X_OK) == 0) {
       char *control_args[] = { controls, NULL };
       execv(controls, control_args);
-      perror("shapes.inc Bridge: could not open computer connection controls");
+      perror("shapesSI Bridge: could not open computer connection controls");
       return 72;
     }
   }
   char node[PATH_MAX], cli[PATH_MAX];
-  snprintf(node, sizeof(node), "%s/shapes.inc Bridge Runtime", dir);
+  if (snprintf(node, sizeof(node), "%s/%s Runtime", dir, launcher) >= (int)sizeof(node)) return 70;
   snprintf(cli, sizeof(cli), "%s/../Resources/runtime/bin/cli.js", dir);
 
   // Older local control scripts pass the CLI path themselves; drop it so the
@@ -76,7 +81,7 @@ int main(int argc, char **argv) {
   signal(SIGINT, forward);
   signal(SIGHUP, forward);
   if (posix_spawn(&child, node, NULL, NULL, args, environ) != 0) {
-    perror("shapes.inc Bridge: could not start its runtime");
+    perror("shapesSI Bridge: could not start its runtime");
     return 72;
   }
   int status = 0;

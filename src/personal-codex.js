@@ -75,7 +75,7 @@ function createAccountClient({ executable, profile, timeoutMs = 8000, spawnProce
       }
     } catch { fail(); void close().catch(() => {}); }
   });
-  const ready = request("initialize", { clientInfo: { name: "shapes_inc_personal", title: "shapes.inc", version: "1" }, capabilities: {} })
+  const ready = request("initialize", { clientInfo: { name: "shapes_inc_personal", title: "shapesSI", version: "1" }, capabilities: {} })
     .then(() => { child.stdin.write('{"method":"initialized","params":{}}\n'); });
   ready.catch(() => {});
   return { ready, request, close, get pid() { return child.pid; } };

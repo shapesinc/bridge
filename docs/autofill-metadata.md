@@ -8,12 +8,13 @@ or approves a command by itself. Existing unannotated questions are unchanged.
 No labels or ids are interpreted as personal information.
 
 An MCP form producer can attach this extension to its native elicitation params
-without changing the original `requestedSchema`:
+without changing the original `requestedSchema`. Use the exported `AUTOFILL_KEY`
+from [the protocol constants](../src/identity.js) for the metadata key.
 
-```json
-{
+```js
+const params = {
   "_meta": {
-    "shapes.inc/autofill": {
+    [AUTOFILL_KEY]: {
       "subject": "self",
       "fields": {
         "delivery_email": { "section": "contact", "field": "email" }

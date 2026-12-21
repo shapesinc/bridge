@@ -29,7 +29,7 @@ final class ShapeCursor: NSObject {
         panel.animationBehavior = .none
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.assistiveTechHighWindow)))
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        panel.title = "shapes.inc shape pointer"
+        panel.title = "shapesSI shape pointer"
         let view = NSView(frame: NSRect(origin: .zero, size: Self.size))
         view.wantsLayer = true
         panel.contentView = view

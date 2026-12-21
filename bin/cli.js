@@ -14,7 +14,7 @@ if (stateIndex !== -1) {
 }
 const { stateDir, ensureStateDir, readState, writeState, removeState } = require("../src/state");
 const { DEFAULT_API, validateApi, pairDevice, apiRequest } = require("../src/account");
-const { startService, stopService, runtimePaths, APP_NAME } = require("../src/service");
+const { startService, stopService, runtimePaths } = require("../src/service");
 
 const log = (value) => process.stdout.write(`${value}\n`);
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -92,7 +92,7 @@ async function install() {
   log("Keep awake is " + (config.keep_awake ? "on (the computer stays reachable with the lid closed; display lock stays in place)." : "off."));
   if (!argv.includes("--no-permissions")) await guidedPermissions();
   log("You can close this terminal.");
-  if (process.platform === "darwin") log(`${APP_NAME} is installed in ${runtimePaths().app}. Open it any time to restart the connection.`);
+  if (process.platform === "darwin") log("shapesSI Bridge is installed. Open it any time to restart the connection.");
   log(`Local controls (no internet required): "${runtimePaths().launcher}" status | restart | pause | resume | update | permissions | logs | uninstall`);
   showStatus();
 }
@@ -200,7 +200,7 @@ async function main() {
     if (permission && !["accessibility", "screen_recording", "full_disk_access", "automation"].includes(permission)) throw new Error("Unknown permission. Run help for the supported permission names.");
     if (!permission) { await guidedPermissions(); return; }
     writeState("permission-request", { permission });
-    log("Permission requested from the installed background app. Approve the prompt or turn on shapes.inc Bridge in the System Settings pane that opens.");
+    log("Permission requested from the installed background app. Approve the prompt or turn on shapesSI Bridge in the System Settings pane that opens.");
     await delay(3000); showStatus();
   } else if (command === "awake") {
     if (!["on", "off"].includes(argv[1])) throw new Error("Use awake on or awake off.");

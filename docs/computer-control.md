@@ -147,7 +147,7 @@ that name:
   hides after 20 seconds and exits after a minute idle or when the runtime exits.
 - It is kept out of whole-screen captures.
 
-The bundled `shapes.inc Bridge Computer` executable captures with ScreenCaptureKit
+The bundled computer helper executable captures with ScreenCaptureKit
 and posts CoreGraphics events; it checks consent in that process and never changes
 the clipboard. When an action is refused for a missing macOS permission
 (`accessibility_denied`, `screen_recording_denied`), the running connection
@@ -157,7 +157,7 @@ pane, at most once per permission every five minutes, and the reply carries
 allow it and then retry. A read refused with `EPERM` does the same for Full
 Disk Access. `/capabilities.features.permission_prompts` advertises this. Installation without
 that signed native executable advertises the capability as unavailable. The
-Windows bundle uses `shapes.inc Bridge Computer.exe` with desktop capture and
+Windows bundle uses the computer helper with desktop capture and
 Windows input APIs. It validates the foreground window, display geometry,
 interactive desktop and protected-input state before dispatch. See
 [Windows computer control](../scripts/windows/COMPUTER_CONTROL.md) for platform

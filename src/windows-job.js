@@ -1,4 +1,5 @@
 "use strict";
+const { JOB_HOST } = require("./identity");
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -18,7 +19,7 @@ function ensureWindowsJobHost({ source = path.resolve(__dirname, "../scripts/win
   // Build identity includes the compiler contract: an older source-only cache
   // can contain a console-subsystem executable with identical source bytes.
   const digest = crypto.createHash("sha256").update("winexe:x64:optimize+\0").update(code).digest("hex");
-  const target = path.join(directory, digest), output = path.join(target, "shapes.inc Bridge Job.exe");
+  const target = path.join(directory, digest), output = path.join(target, JOB_HOST);
   const ready = () => {
     try { const value = fs.lstatSync(output); return value.isFile() && !value.isSymbolicLink() && value.size > 0; }
     catch (error) { if (error.code === "ENOENT") return false; throw error; }

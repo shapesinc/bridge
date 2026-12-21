@@ -54,8 +54,8 @@ async function serveMcp({ socketPath, runId, credentialFile, input = process.std
         if (typeof id !== "string" && !(typeof id === "number" && Number.isSafeInteger(id))) { close(); return; }
         if (message.method === "initialize") {
           send({ id, result: { protocolVersion: message.params?.protocolVersion || "2024-11-05", capabilities: { tools: {} },
-            serverInfo: { name: "shapes.inc", version: "1" },
-            instructions: "Discover shapes.inc connected capabilities with shapes_discover, then describe the chosen capability before calling it. Read operation receipts after unknown outcomes; never repeat an unconfirmed action." } });
+            serverInfo: { name: "shapesSI", version: "1" },
+            instructions: "Discover shapesSI connected capabilities with shapes_discover, then describe the chosen capability before calling it. Read operation receipts after unknown outcomes; never repeat an unconfirmed action." } });
         } else if (message.method === "ping") send({ id, result: {} });
         else if (message.method === "tools/list") send({ id, result: { tools: DEFINITIONS.map(({ inputSchema, ...tool }) => ({ ...tool, inputSchema })) } });
         else if (message.method === "tools/call") {

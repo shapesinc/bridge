@@ -151,7 +151,7 @@ test("typed original input survives authenticated dispatch, retry, restart and s
   assert.equal(first.state, "completed");
   const stored = path.join(f.jobs, start.body.job_id, "request.json");
   assert.deepEqual(JSON.parse(fs.readFileSync(stored)).input, input);
-  // Built-in sessions run on shapes.inc credits and keep their 30-minute deadline.
+  // Built-in sessions run on shapesSI credits and keep their 30-minute deadline.
   assert.equal(JSON.parse(fs.readFileSync(stored)).timeout, 1800);
   assert.equal(fs.statSync(stored).mode & 0o777, 0o600);
   assert.equal((await f.request(`/agents/jobs?request_key=${body.request_key}`)).body.jobs[0].task_preview.includes("base64"), false);
@@ -526,7 +526,7 @@ test("funded provider failures preserve the cause without personal account advic
     assert.equal(status.state, "failed");
     assert.equal(status.funding, "shapes_credits");
     assert.match(status.error, new RegExp(`HTTP ${code}`));
-    assert.match(status.error, /shapes\.inc/);
+    assert.match(status.error, /shapesSI/);
     assert.doesNotMatch(status.error, /Sign in|account on this computer|check its plan|Open Codex|Codex.*settings/);
     assert.equal(status.final, "");
     assert.equal(status.usage, null);

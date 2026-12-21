@@ -1,4 +1,5 @@
 "use strict";
+const { JOB_HOST } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { spawnOwned, signalOwned, windowsArguments, jobHostPath, ownedCleanup, waitForOwnedCleanup, disposeOwned } = require("../src/owned-process");
@@ -44,7 +45,7 @@ test("handoff captures stdout through an explicit extra pipe and preserves the c
 test("signed app helper selection never compiles or falls back when its bundled helper is missing", () => {
   const settings = { platform: "win32", executable: "C:\\app\\node.exe", sourceDirectory: "C:\\app\\bridge\\src" };
   assert.equal(jobHostPath({ ...settings, exists: (file) => file === "C:\\app\\manifest.json", compile: () => assert.fail("must not compile signed app fallback") }),
-    "C:\\app\\shapes.inc Bridge Job.exe");
+    `C:\\app\\${JOB_HOST}`);
   assert.equal(jobHostPath({ ...settings, exists: () => false, compile: () => "C:\\private\\compiled.exe" }), "C:\\private\\compiled.exe");
 });
 test("Windows cancellation targets the exact live wrapper and never a global PID name", () => {

@@ -27,7 +27,7 @@ const BUILT_IN_TIMEOUT_SECONDS = 30 * 60;
 // bridge quitting, restarting or updating, or the computer shutting down. The
 // person's Stop is the cancel file, so this is never reported as their Stop.
 const BRIDGE_STOPPED = Object.freeze({ errorType: "bridge_stopped",
-  error: "The run stopped partway because shapes.inc Bridge on this computer quit, restarted or updated, or the computer shut down. It may have made partial changes; its session can be continued." });
+  error: "The run stopped partway because shapesSI Bridge on this computer quit, restarted or updated, or the computer shut down. It may have made partial changes; its session can be continued." });
 // Shown with a turn that had to continue in a copy of the session.
 const FORK_NOTE = "The session was open in the Claude app or a terminal, so this message continued in a new copy of it with the same history. The copy is the one to open and follow from now on.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -83,25 +83,25 @@ function failureReason({ agent, agentError, exitCode, signal, errorType, funding
     // Classify the raw text: redaction can remove the words a hint needs.
     const hint = FAILURE_HINTS.find(([, pattern]) => pattern.test(agentError));
     const advice = funded ? ({
-      auth_required: "Retry the task or contact shapes.inc support.",
-      usage_limit: "Check shapes.inc credits or retry later.",
-      model_unavailable: "Retry later or contact shapes.inc support.",
+      auth_required: "Retry the task or contact shapesSI support.",
+      usage_limit: "Check shapesSI credits or retry later.",
+      model_unavailable: "Retry later or contact shapesSI support.",
       network_error: "Check your internet connection, then retry.",
-    }[hint?.[0]] || "Retry the task or restart shapes.inc.")
+    }[hint?.[0]] || "Retry the task or restart shapesSI.")
       : hint ? hint[2](name) : `Open ${name} on this computer to check the problem, then retry.`;
     return { errorType: errorType || "agent_error",
       error: agent === "claude" ? `${name} reported an error before finishing. ${advice}` : `${name} reported: "${reported}". ${advice}` };
   }
   if (typeof exitCode === "number" && exitCode !== 0) {
     return { errorType: errorType || "process_error",
-      error: `${name} exited with code ${exitCode} before reporting a result. ${funded ? "Retry the task or restart shapes.inc." : `Open ${name} on this computer to check that it is signed in and up to date, then retry.`}` };
+      error: `${name} exited with code ${exitCode} before reporting a result. ${funded ? "Retry the task or restart shapesSI." : `Open ${name} on this computer to check that it is signed in and up to date, then retry.`}` };
   }
   if (signal) {
     return { errorType: errorType || "process_error",
       error: `${name} was stopped by ${signal} before reporting a result. Make sure nothing on this computer is closing it, then retry.` };
   }
   return { errorType: errorType || "missing_completion",
-    error: `${name} exited without finishing the task. ${funded ? "Update shapes.inc, then retry." : `Update ${name} on this computer, then retry.`}` };
+    error: `${name} exited without finishing the task. ${funded ? "Update shapesSI, then retry." : `Update ${name} on this computer, then retry.`}` };
 }
 
 function privateDir(directory) {
@@ -313,7 +313,7 @@ async function startJob({ promptFile, prompt: suppliedPrompt, input: suppliedInp
   cwd = validateCwd(cwd);
   // The person's own Claude Code or Codex works as long as the task takes, days
   // if need be, and Stop ends it. A caller can still set a deadline. Built-in
-  // sessions run on shapes.inc credits and keep theirs.
+  // sessions run on shapesSI credits and keep theirs.
   const timeout = timeoutSeconds === undefined || timeoutSeconds === null
     ? (builtIn ? BUILT_IN_TIMEOUT_SECONDS : null) : Number(timeoutSeconds);
   if (timeout !== null && (!Number.isInteger(timeout) || timeout < 1 || timeout > 86400)) throw new Error("Timeout must be between 1 and 86400 seconds.");
@@ -348,7 +348,7 @@ async function startJob({ promptFile, prompt: suppliedPrompt, input: suppliedInp
   let selected;
   if (builtIn) {
     const runtime = bundledRuntime();
-    if (!runtime.available) throw new Error("The built-in runtime is unavailable. Update shapes.inc on this computer.");
+    if (!runtime.available) throw new Error("The built-in runtime is unavailable. Update shapesSI on this computer.");
     selected = { ...runtime, id: "codex" };
   } else selected = preselected || await selectAgent(agent, cwd);
   agent = selected.id;
@@ -422,7 +422,7 @@ async function startJob({ promptFile, prompt: suppliedPrompt, input: suppliedInp
     await new Promise((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
     child.unref();
   } catch (error) {
-    const message = `The local job runner could not be launched (${error.code || "spawn failed"}), so the task did not run. Restart shapes.inc Bridge on this computer, then start the task again.`;
+    const message = `The local job runner could not be launched (${error.code || "spawn failed"}), so the task did not run. Restart shapesSI Bridge on this computer, then start the task again.`;
     Object.assign(state, { status: "failed", error: message, errorType: "process_error", finishedAt: new Date().toISOString() });
     saveState(directory, state);
     const failure = new Error(message);
@@ -513,7 +513,7 @@ function getStatus(id, expectedAgent) {
         ? "The local job runner stopped before the agent reported a result, for example because the bridge restarted or the computer shut down. The task may have made partial changes; review them before starting it again."
         : "The local job runner stopped before the task began, so it did not run. Start it again.");
     } else if (Date.now() - Date.parse(state.createdAt) > 30000) {
-      lost = "The local job runner never started, so the task did not run. Restart shapes.inc Bridge on this computer, then start the task again.";
+      lost = "The local job runner never started, so the task did not run. Restart shapesSI Bridge on this computer, then start the task again.";
     }
     if (lost) {
       state.status = "failed";
@@ -934,10 +934,10 @@ async function superviseInteractive(directory, state, request) {
       const startupTimeout = error.code === "CODEX_RPC_TIMEOUT" && ["initialize", "thread_start", "turn_start"].includes(error.phase);
       Object.assign(state, { errorType: startupTimeout ? "startup_timeout" : "process_error",
         error: startupTimeout ? (error.phase === "initialize"
-          ? "The runtime could not initialize in time. No task was sent to the model. Restart shapes.inc on this computer and try again."
+          ? "The runtime could not initialize in time. No task was sent to the model. Restart shapesSI on this computer and try again."
           : "The runtime timed out while starting the task. It was not automatically retried. Check the task status before trying again.")
-          : request.gateway ? "The built-in runtime stopped before reporting a result. Retry the task or restart shapes.inc on this computer."
-          : "Codex stopped before reporting a result. Check that Codex is installed, signed in and up to date on this computer, then retry; if it keeps happening, restart shapes.inc Bridge." });
+          : request.gateway ? "The built-in runtime stopped before reporting a result. Retry the task or restart shapesSI on this computer."
+          : "Codex stopped before reporting a result. Check that Codex is installed, signed in and up to date on this computer, then retry; if it keeps happening, restart shapesSI Bridge." });
     }
   } finally {
     clearInterval(poll); clearTimeout(timer);
@@ -1145,7 +1145,7 @@ async function supervise(id) {
     } catch {
       // Never approve what the chat can't show; the agent hears why.
       sendControl({ type: "control_response", response: { subtype: "success", request_id: value.request_id,
-        response: { behavior: "deny", message: "This approval couldn't be shown in the shapes.inc chat. Continue without it, or say what you need." } } });
+        response: { behavior: "deny", message: "This approval couldn't be shown in the shapesSI chat. Continue without it, or say what you need." } } });
       addDenied({ tool: ask.tool_name, summary: deniedSummary(ask.tool_name, ask.input) });
       try { saveState(directory, state); } catch {}
       return;
@@ -1158,7 +1158,7 @@ async function supervise(id) {
       // Unsaved means nobody can answer it: deny now rather than leave Claude Code waiting.
       pending.delete(display.id);
       sendControl({ type: "control_response", response: { subtype: "success", request_id: value.request_id,
-        response: { behavior: "deny", message: "This approval couldn't be shown in the shapes.inc chat. Continue without it, or say what you need." } } });
+        response: { behavior: "deny", message: "This approval couldn't be shown in the shapesSI chat. Continue without it, or say what you need." } } });
       addDenied({ tool: ask.tool_name, summary: deniedSummary(ask.tool_name, ask.input) });
     }
   }

@@ -1,0 +1,23 @@
+name: Public branding
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  public-copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check for the previous domain in tracked text
+        run: |
+          if git grep -IilE 'shapes[.]inc' --; then
+            echo 'Use shapesSI for the product and shapessi.inc for public links.'
+            exit 1
+          else
+            test "$?" -eq 1
+          fi

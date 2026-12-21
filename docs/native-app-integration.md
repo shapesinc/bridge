@@ -33,7 +33,7 @@ account approving the displayed code owns the computer connection.
 
 ## Standalone macOS app
 
-On macOS it installs as **shapes.inc Bridge** in `~/Applications`: the signed,
+On macOS it installs Bridge in `~/Applications`: the signed,
 notarized app from the latest GitHub release (Developer ID: Circle Labs, Inc.),
-with the shapes.inc icon in Finder, Spotlight, Login Items and permission
+with the shapesSI icon in Finder, Spotlight, Login Items and permission
 prompts. Opening the app restarts the connection (or resumes it when paused).

@@ -1,4 +1,5 @@
 "use strict";
+const { COMPUTER_HOST } = require("./identity");
 
 const path = require("node:path");
 const fs = require("node:fs");
@@ -53,7 +54,7 @@ function validateControl(v) {
 }
 
 function nativePath(platform = process.platform, executable = process.execPath) {
-  return path.join(path.dirname(executable), `shapes.inc Bridge Computer${platform === "win32" ? ".exe" : ""}`);
+  return path.join(path.dirname(executable), `${COMPUTER_HOST}${platform === "win32" ? ".exe" : ""}`);
 }
 function invokeNative(binary, request) {
   return new Promise((resolve) => {

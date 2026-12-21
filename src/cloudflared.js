@@ -1,4 +1,5 @@
 "use strict";
+const { APP_NAME, JOB_HOST } = require("./identity");
 
 // Locate (or download once, then cache) the `cloudflared` binary used to open a
 // no-account public quick-tunnel. We keep it out of the npm package — it's a
@@ -67,7 +68,7 @@ async function ensureCloudflared(log = () => {}) {
   // code while a user is trying to connect their built-in app.
   const macOS = path.resolve(__dirname, "../../../MacOS");
   const bundled = path.join(macOS, "cloudflared");
-  if (process.platform === "darwin" && fs.existsSync(path.join(macOS, "shapes.inc Bridge Controls"))) {
+  if (process.platform === "darwin" && fs.existsSync(path.join(macOS, `${APP_NAME} Controls`))) {
     if (!fs.existsSync(bundled)) throw new Error("The built-in tunnel helper is missing. Reinstall shapesSI Bridge.");
     return bundled;
   }
@@ -100,7 +101,7 @@ async function ensureCloudflared(log = () => {}) {
 function bundledWindowsTunnel({ platform = process.platform, executable = process.execPath, exists = fs.existsSync } = {}) {
   if (platform !== "win32") return null;
   const directory = path.win32.dirname(executable);
-  if (!exists(path.win32.join(directory, "shapes.inc Bridge Job.exe"))) return null;
+  if (!exists(path.win32.join(directory, JOB_HOST))) return null;
   const binary = path.win32.join(directory, "cloudflared.exe");
   if (!exists(binary)) throw new Error("The built-in tunnel helper is missing. Reinstall shapesSI.");
   return binary;

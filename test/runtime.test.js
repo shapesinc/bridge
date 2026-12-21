@@ -1,4 +1,5 @@
 "use strict";
+const { DEFAULT_API } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -14,7 +15,7 @@ async function fixture(run) {
   const previous = process.env.SHAPES_BRIDGE_HOME;
   process.env.SHAPES_BRIDGE_HOME = dir;
   const abort = new AbortController();
-  writeState("config", { device_id: "computer", device_token: "saved-identity", name: "My computer", api: "https://api.shapes.inc", keep_awake: true });
+  writeState("config", { device_id: "computer", device_token: "saved-identity", name: "My computer", api: DEFAULT_API, keep_awake: true });
   try { await run(abort); }
   finally {
     abort.abort();

@@ -1,4 +1,5 @@
 "use strict";
+const { DEFAULT_API } = require("../src/identity");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -9,10 +10,10 @@ const { createDesktopController } = require("../src/desktop");
 
 function fixture(overrides = {}) {
   const state = {}, events = [], calls = [];
-  const config = { api: "https://api.shapes.inc", device_id: "device", device_token: "secret", name: "Test Mac" };
+  const config = { api: DEFAULT_API, device_id: "device", device_token: "secret", name: "Test Mac" };
   const options = {
     read: (key) => state[key], write: (key, value) => { state[key] = value; }, remove: (key) => { delete state[key]; },
-    pair: async ({ onCode }) => { onCode({ user_code: "ABCD", device_code: "never-output", verification_uri_complete: "https://talk.shapes.inc/connect-computer?code=ABCD" }); return config; },
+    pair: async ({ onCode }) => { onCode({ user_code: "ABCD", device_code: "never-output", verification_uri_complete: "https://shapessi.inc/connect-computer?code=ABCD" }); return config; },
     install: () => { calls.push("install"); }, start: () => { calls.push("start"); },
     stop: () => { calls.push("stop"); delete state.status; }, request: async () => {},
     isRunning: () => true, publish: (value) => events.push(value), ...overrides,

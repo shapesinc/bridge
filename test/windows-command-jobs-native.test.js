@@ -1,4 +1,5 @@
 "use strict";
+const { JOB_HOST } = require("../src/identity");
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -23,7 +24,7 @@ async function waitFor(predicate, timeout = 15000) {
 
 test("native owner shutdown interrupts a command without replay, and its lock clears with the owner gone", { skip: !available, timeout: 45000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-owned-receipt-"));
-  const node = path.join(dir, "node.exe"), host = path.join(dir, "shapes.inc Bridge Job.exe");
+  const node = path.join(dir, "node.exe"), host = path.join(dir, JOB_HOST);
   fs.copyFileSync(process.execPath, node);
   fs.copyFileSync(process.env.SHAPES_TEST_JOB_HOST, host);
   const env = { ...process.env, SHAPES_BRIDGE_HOME: path.join(dir, "state") };

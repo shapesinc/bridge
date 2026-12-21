@@ -213,7 +213,7 @@ function nativeResponse(request, display, response) {
   // Approve once allows exactly the call Claude Code asked about, unchanged.
   if (request.method === "claude/canUseTool") return response.decision === "accept"
     ? { behavior: "allow", updatedInput: request.params.input }
-    : { behavior: "deny", message: "The person denied this in the shapes.inc chat. Don't retry it; continue without it or explain what you need." };
+    : { behavior: "deny", message: "The person denied this in the shapesSI chat. Don't retry it; continue without it or explain what you need." };
   if (request.method === "mcpServer/elicitation/request") return {
     action: response.decision, content: response.decision === "accept" ? values : null,
   };

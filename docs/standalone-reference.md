@@ -12,7 +12,7 @@ the browser for the approval link, `--no-awake` turns keep-awake off, and
 `--no-permissions` skips the guided permission pass.
 
 The installed code and a private Node runtime live inside the app bundle on
-macOS (`~/Applications/shapes.inc Bridge.app`) and in `~/.shapes-bridge/runtime`
+macOS (`~/Applications`) and in `~/.shapes-bridge/runtime`
 on Linux and Windows; the service never depends on an `npx` cache or an open
 terminal. Run `update` (or `install` again) to update it without pairing again. Bare `npx --yes --package=https://github.com/shapesinc/bridge/archive/refs/heads/main.tar.gz shapes-bridge`
 starts setup on a new computer and shows status on an existing installation.
@@ -36,7 +36,7 @@ dialog, never a chat message.
 For isolated development, `install --api-url http://127.0.0.1:8098 --state-dir
 /absolute/private/test-directory --no-open` uses a local pairing service.
 Remote API origins require HTTPS and redirects are rejected. Only one
-background shapes.inc Bridge service may be installed per OS user; stop the
+background shapesSI Bridge service may be installed per OS user; stop the
 previous test installation before choosing a different state directory.
 
 `npm test` runs Node's built-in test runner (`node --test`) over `test/`; there

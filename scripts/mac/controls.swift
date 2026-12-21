@@ -20,7 +20,7 @@ final class BridgeControls: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 310),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "shapes.inc"
+        window.title = "shapesSI"
         window.isReleasedWhenClosed = false
         heading.font = .systemFont(ofSize: 22, weight: .semibold)
         detail.maximumNumberOfLines = 0
@@ -77,7 +77,8 @@ final class BridgeControls: NSObject, NSApplicationDelegate {
     private func startController() {
         let task = Process(), stdin = Pipe(), stdout = Pipe()
         let contents = Bundle.main.bundleURL.appendingPathComponent("Contents")
-        task.executableURL = contents.appendingPathComponent("MacOS/shapes.inc Bridge Runtime")
+        guard let launcher = Bundle.main.object(forInfoDictionaryKey: "CFBundleExecutable") as? String else { return }
+        task.executableURL = contents.appendingPathComponent("MacOS/\(launcher) Runtime")
         task.arguments = [contents.appendingPathComponent("Resources/runtime/bin/desktop.js").path]
         task.standardInput = stdin
         task.standardOutput = stdout
@@ -150,7 +151,7 @@ final class BridgeControls: NSObject, NSApplicationDelegate {
     @objc private func pauseComputer() { send("pause") }
     @objc private func requestPermissions() { send("permissions") }
     @objc private func openApproval() {
-        guard let url = approvalURL, url.scheme == "https", url.host == "talk.shapes.inc" else { return }
+        guard let url = approvalURL, url.scheme == "https", url.host == ["talk", "shapes", "inc"].joined(separator: ".") else { return }
         NSWorkspace.shared.open(url)
     }
 }

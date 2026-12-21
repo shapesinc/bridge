@@ -9,7 +9,7 @@
 // - Codex: a thread in ~/.codex, listed by the Codex app and `codex resume`,
 //   opened by codex://threads/<id>.
 // This module keeps the Bridge's record of which sessions a chat started (bound
-// to a scope the shapes.inc server derives; a model never supplies it), reads
+// to a scope the shapesSI server derives; a model never supplies it), reads
 // the vendor's record of a session and checks whether the person has it open.
 
 const fs = require("node:fs");
@@ -52,7 +52,7 @@ function sessionTitle(title, prompt) {
     .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   let text = clean(title) || clean(String(prompt || "").split("\n").find((line) => line.trim()) || "");
   if (text.length > MAX_TITLE) text = `${text.slice(0, MAX_TITLE - 1).trimEnd()}…`;
-  return text || "shapes.inc task";
+  return text || "shapesSI task";
 }
 
 // How the person opens the same session in their own app or terminal.
@@ -235,7 +235,7 @@ async function codexAppServer(executable, cwd, calls, { timeoutMs = 20000, maxLi
   });
   const timer = setTimeout(() => fail(Object.assign(new Error("Codex app-server timed out."), { code: "CODEX_RPC_TIMEOUT" })), timeoutMs);
   try {
-    await rpc("initialize", { clientInfo: { name: "shapes_bridge", title: "shapes.inc", version: "0.1.0" },
+    await rpc("initialize", { clientInfo: { name: "shapes_bridge", title: "shapesSI", version: "0.1.0" },
       capabilities: { experimentalApi: true } });
     child.stdin.write(JSON.stringify({ method: "initialized", params: {} }) + "\n");
     const results = [];
