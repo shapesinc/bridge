@@ -159,6 +159,13 @@ test("failure reasons classify common causes and never quote credentials or Clau
   assert.match(claude.error, /usage or rate limit/);
   assert.ok(!claude.error.includes("private prose"));
   assert.equal(failureReason({ agent: "claude", agentError: "private error", errorType: "agent_error" }).errorType, "agent_error");
+  // Claude Code's plan cap names no "usage limit": a spend limit is still one, so the chat knows to carry on elsewhere.
+  for (const agentError of [
+    "You've hit your monthly spend limit · raise it at example.com/credits · your limit resets Dec 27 at 11pm.",
+    "You've hit your weekly limit · resets Mon 9am",
+    "Spending limit reached for this organization",
+  ]) assert.match(failureReason({ agent: "claude", agentError }).error, /usage or rate limit/);
+  assert.doesNotMatch(failureReason({ agent: "claude", agentError: "File exceeds the size limit" }).error, /usage or rate limit/);
   assert.match(failureReason({ agent: "codex", signal: "SIGKILL" }).error, /SIGKILL/);
   // Redaction must neither hide the cause from the hints nor garble ordinary words.
   assert.match(failureReason({ agent: "codex", agentError: "Your access token has expired" }).error, /Sign in to Codex/);
