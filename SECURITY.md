@@ -6,7 +6,7 @@ seriously.
 ## Reporting a vulnerability
 
 Please **don't open a public issue.** Report it privately through GitHub:
-**Security → [Report a vulnerability](https://github.com/shapesinc/bridge/security/advisories/new)**.
+**Security → [Report a vulnerability](https://github.com/shapesSI/bridge/security/advisories/new)**.
 
 Include what you found, how to reproduce it, and what an attacker could do with
 it. We'll reply and keep you updated until it's fixed, and we're happy to credit

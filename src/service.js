@@ -12,7 +12,7 @@ const RUNTIME_NAME = `${APP_NAME} Runtime`;
 // GitHub release asset. The installer prefers it so Login Items and permission
 // prompts show a known developer; a local ad-hoc build is the fallback.
 const TEAM_ID = "GMW3D75476";
-const SIGNED_APP_URL = `https://github.com/shapesinc/bridge/releases/latest/download/${MAC_ARCHIVE}`;
+const SIGNED_APP_URL = `https://github.com/shapesSI/bridge/releases/latest/download/${MAC_ARCHIVE}`;
 const TASK_NAME = APP_NAME;
 const LEGACY_TASK_NAME = "Shapes Bridge";
 const VERSION = require("../package.json").version;

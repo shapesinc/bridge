@@ -13,7 +13,7 @@ Never commit:
 - QA run logs, GO/NO-GO release gates, or acceptance status for unreleased builds
 - names, personal machine paths or emails of team members or users
 
-Put those in the private repo instead: `shapesinc/app` under `architecture/bridge-internal/`, or the internal PR that consumes the Bridge change. Docs here should describe contracts and behavior: what an endpoint accepts, what a receipt means, how cancellation works.
+Put those in the private repo instead: `shapesSI/app` under `architecture/bridge-internal/`, or the internal PR that consumes the Bridge change. Docs here should describe contracts and behavior: what an endpoint accepts, what a receipt means, how cancellation works.
 
 ## Working in this repo
 

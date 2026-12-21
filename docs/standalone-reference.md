@@ -14,10 +14,10 @@ the browser for the approval link, `--no-awake` turns keep-awake off, and
 The installed code and a private Node runtime live inside the app bundle on
 macOS (`~/Applications`) and in `~/.shapes-bridge/runtime`
 on Linux and Windows; the service never depends on an `npx` cache or an open
-terminal. Run `update` (or `install` again) to update it without pairing again. Bare `npx --yes --package=https://github.com/shapesinc/bridge/archive/refs/heads/main.tar.gz shapes-bridge`
+terminal. Run `update` (or `install` again) to update it without pairing again. Bare `npx --yes --package=https://github.com/shapesSI/bridge/archive/refs/heads/main.tar.gz shapes-bridge`
 starts setup on a new computer and shows status on an existing installation.
 
-Older instructions using `npx github:shapesinc/bridge` are also supported. The
+Older instructions using `npx github:shapesSI/bridge` are also supported. The
 package includes a `bridge` command alias so npm can choose the setup command
 even though this package also contains the separate `shapes-codex` command.
 

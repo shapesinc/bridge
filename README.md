@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/shapesinc/bridge/actions/workflows/ci.yml"><img src="https://github.com/shapesinc/bridge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/shapesSI/bridge/actions/workflows/ci.yml"><img src="https://github.com/shapesSI/bridge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
@@ -82,7 +82,7 @@ need [Node.js](https://nodejs.org) 18+. No DMG, Python, or administrator
 installation is required.
 
 ```bash
-npx --yes --package=https://github.com/shapesinc/bridge/archive/refs/heads/main.tar.gz shapes-bridge install
+npx --yes --package=https://github.com/shapesSI/bridge/archive/refs/heads/main.tar.gz shapes-bridge install
 ```
 
 1. Open the approval link printed by the installer (it also opens your browser).
@@ -156,7 +156,7 @@ Replace `status` with any of these commands. No shell profile changes are made.
   install command again to pick up the fix.
 - **Want to stop?** Run `pause`, or `uninstall` to also revoke account access.
 
-Still stuck? [Open an issue](https://github.com/shapesinc/bridge/issues/new)
+Still stuck? [Open an issue](https://github.com/shapesSI/bridge/issues/new)
 with your OS, the command you ran and its full output.
 
 ## What your shapes can do
@@ -225,7 +225,7 @@ agent is doing right now and has Stop.
 ## Development
 
 ```bash
-git clone https://github.com/shapesinc/bridge
+git clone https://github.com/shapesSI/bridge
 cd bridge
 node bin/cli.js --help
 npm test

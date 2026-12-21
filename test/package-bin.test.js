@@ -18,7 +18,7 @@ test("npx can infer setup from the packed package without an explicit executable
     const packed = JSON.parse(execFileSync("npm", ["pack", "--json", "--pack-destination", dir], { cwd, env, encoding: "utf8" }));
     const pkg = `file:${path.join(dir, packed[0].filename)}`;
     // This exercises npm's real package-to-bin inference used by the legacy
-    // `npx github:shapesinc/bridge` command, without downloading or installing a service.
+    // `npx github:shapesSI/bridge` command, without downloading or installing a service.
     const output = execFileSync("npx", ["--yes", pkg, "--help"], { cwd: dir, env, encoding: "utf8" });
     assert.match(output, /shapesSI Bridge\n/);
     assert.match(output, /install\s+Pair once/);

@@ -75,7 +75,7 @@ identities, one-use observations and password-field refusal, and terminates the
 fixture before removing its temporary files. It does not interact with a real
 user's windows intentionally and aborts if its fixture is not foreground.
 
-At code revision `9857350`, [Windows CI](https://github.com/shapesinc/bridge/actions/runs/42138458879)
+At code revision `9857350`, [Windows CI](https://github.com/shapesSI/bridge/actions/runs/42138458879)
 compiled both helpers and passed the 12 controller/computer tests, including
 actual owned-window capture, input and refusal fixtures. The CI-only
 `test/fixtures/windows/MediumProcess.cs` lowers the elevated runner's test process

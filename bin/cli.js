@@ -45,7 +45,7 @@ function lockNotice() {
 
 function showStatus() {
   const config = readState("config");
-  if (!config) { log("This computer is not connected. Run: npx --yes --package=https://github.com/shapesinc/bridge/archive/refs/heads/main.tar.gz shapes-bridge install"); lockNotice(); return; }
+  if (!config) { log("This computer is not connected. Run: npx --yes --package=https://github.com/shapesSI/bridge/archive/refs/heads/main.tar.gz shapes-bridge install"); lockNotice(); return; }
   const status = readState("status");
   const recent = status?.updated_at && Date.now() - Date.parse(status.updated_at) < 90000;
   const connection = config.paused ? "paused" : config.revoked ? "removed from your account" : recent ? status.connection : "offline";

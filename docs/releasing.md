@@ -49,7 +49,7 @@ Use the following coordinated sequence after release authorization:
 
 Version/docs-only release work adds **$0/day** in AI calls or context. Runtime
 changes still require their affected integration and user-flow checks; packaging
-checks do not replace them. See [AGENTS.md](https://github.com/shapesinc/bridge/blob/main/AGENTS.md)
+checks do not replace them. See [AGENTS.md](https://github.com/shapesSI/bridge/blob/main/AGENTS.md)
 for contributor rules.
 
 The release now also builds the native **Computer connection** window and
