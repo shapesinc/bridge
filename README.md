@@ -134,7 +134,9 @@ Replace `status` with any of these commands. No shell profile changes are made.
   background process. Name one to request only it: `permissions accessibility`,
   `permissions screen_recording`, `permissions full_disk_access` or
   `permissions automation`; the last two open the corresponding macOS settings
-  pane.
+  pane. `permissions messages` asks for the Messages line on its own (Automation
+  for the Messages app only); it is not part of the guided pass and is otherwise
+  asked for the first time a shape texts someone.
 - `awake off` / `awake on`: disable or enable keeping the computer awake while connected (idle sleep, and a closed laptop lid on macOS and Windows).
 - `logs`: show recent private activity logs.
 - `uninstall`: stop the service, revoke the account's device credential, and
@@ -185,6 +187,8 @@ These map 1:1 to the `SHAPES_BRIDGE` tool in shapesSI.
 | `codex_status` | wait for a job and read its result         | `GET /codex/status?job_id=…` |
 | `codex_cancel` | request that a job stops                  | `POST /codex/cancel` |
 | `codex_jobs` | list recent Codex jobs                     | `GET /codex/jobs` |
+| `message_send` | text a phone number or email from the Mac's own Messages (macOS) | `POST /messages/send` |
+| `message_status` | read a text's receipt again without sending it twice | `GET /messages/status` |
 
 ### Your own Claude Code and Codex sessions
 
@@ -217,6 +221,7 @@ agent is doing right now and has Stop.
 | Permissions, background service, Windows, keep-awake | [docs/platform-details.md](docs/platform-details.md) |
 | Screen, keyboard and mouse control | [docs/computer-control.md](docs/computer-control.md) · [Windows](scripts/windows/COMPUTER_CONTROL.md) |
 | Recoverable shell commands | [docs/commands.md](docs/commands.md) |
+| Texting from the Mac's own Messages app | [docs/messages.md](docs/messages.md) |
 | Local Codex and Claude Code | [docs/local-agents.md](docs/local-agents.md) |
 | Account autofill for input forms | [docs/autofill-metadata.md](docs/autofill-metadata.md) |
 | Native app integration | [docs/native-app-integration.md](docs/native-app-integration.md) · [embedded contract](docs/embedded-native-control.md) · [Windows host](docs/windows-native-host.md) |

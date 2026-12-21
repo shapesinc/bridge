@@ -70,7 +70,7 @@ test("setup asks for everything in one pass: both native prompts, detached autom
   assert.match(spawned[0].args.join(" "), /com\.apple\.finder/);
   assert.equal(calls[1].file, "/usr/bin/open");
   assert.match(calls[1].args[0], /Privacy_AllFiles$/);
-  assert.deepEqual(status, { accessibility: "granted", screen_recording: "granted", automation: "granted", full_disk_access: "denied" });
+  assert.deepEqual(status, { accessibility: "granted", screen_recording: "granted", automation: "granted", messages: "unknown", full_disk_access: "denied" });
   // Already granted disk access does not reopen System Settings.
   calls.length = 0;
   await requestPermissions({ platform: "darwin", execute, spawnProcess, fullDisk: granted });
@@ -161,4 +161,44 @@ test("guided setup walks the remaining panes in order, one pane per permission",
     },
   });
   assert.deepEqual(requests.filter((value) => value.permission).map((value) => value.permission), ["accessibility", "screen_recording", "full_disk_access"]);
+});
+
+test("Messages is its own permission line: probed without asking, left out of guided setup, asked for on its own", async () => {
+  const { messagesState, SETUP_PERMISSIONS, OPTIONAL_PERMISSIONS, PERMISSIONS } = require("../src/permissions");
+  assert.equal(messagesState(0), "granted");
+  assert.equal(messagesState(-1743), "denied");
+  assert.equal(messagesState(-1744), "denied");
+  assert.equal(messagesState(-600), "unknown");
+  assert.equal(messagesState(null), "unknown");
+  assert.ok(PERMISSIONS.includes("messages"));
+  assert.deepEqual(OPTIONAL_PERMISSIONS, ["messages"]);
+  assert.ok(!SETUP_PERMISSIONS.includes("messages"));
+  assert.equal(allGranted({ accessibility: "granted", screen_recording: "granted", full_disk_access: "granted", automation: "granted" }), true);
+  assert.doesNotMatch(checklist({}), /Messages/);
+
+  const calls = [];
+  const status = await getPermissions({ platform: "darwin", fullDisk: granted, execute: async (file, args) => {
+    calls.push(args.join(" "));
+    return { stdout: JSON.stringify({ accessibility: "granted", screen_recording: "granted", automation_targets: [0, 0], messages_target: -1744 }) };
+  } });
+  assert.equal(status.messages, "denied");
+  assert.match(calls[0], /com\.apple\.MobileSMS/);
+  assert.doesNotMatch(calls[0], /MobileSMS[\s\S]*0x2A2A2A2A, true\)/);
+  assert.equal((await getPermissions({ platform: "win32" })).messages, "unsupported");
+
+  const spawned = [], opened = [];
+  await requestPermissions({ platform: "darwin", release: "24.0.0", permission: "messages", fullDisk: granted,
+    spawnProcess: (file, args) => { spawned.push(args.join(" ")); return { on() {}, unref() {} }; },
+    execute: async (file, args) => { if (file === "/usr/bin/open") opened.push(args[0]); return { stdout: JSON.stringify({ messages_target: 0 }) }; } });
+  assert.equal(spawned.length, 1);
+  assert.match(spawned[0], /\["com\.apple\.MobileSMS"\]/);
+  assert.match(spawned[0], /launchAppWithBundleIdentifier/);
+  assert.doesNotMatch(spawned[0], /com\.apple\.finder/);
+  assert.deepEqual(opened, ["x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Automation"]);
+
+  const all = [];
+  await requestPermissions({ platform: "darwin", release: "24.0.0", fullDisk: granted,
+    spawnProcess: (file, args) => { all.push(args.join(" ")); return { on() {}, unref() {} }; },
+    execute: async () => ({ stdout: "{}" }) });
+  assert.ok(all.every((source) => !source.includes("MobileSMS")), "the full pass never asks about Messages");
 });

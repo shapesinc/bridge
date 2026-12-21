@@ -3,7 +3,8 @@
 // One guided pass over every computer permission, driven by the installer but
 // executed by the installed background app (the only identity macOS will
 // attribute the grants to). Waits while the person answers the prompts.
-const { PERMISSIONS, LABELS } = require("./permissions");
+// Messages is left out: it is asked for the first time a shape texts someone.
+const { SETUP_PERMISSIONS: PERMISSIONS, LABELS } = require("./permissions");
 
 const STATE_TEXT = { granted: "allowed", denied: "needs access", unknown: "not checked", unsupported: "not needed", enabled: "on", disabled: "off" };
 
