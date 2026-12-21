@@ -36,6 +36,9 @@ test("recipients are phone numbers or email addresses, normalized; names and scr
   assert.equal(normalizeRecipient("Sam@Example.com"), "sam@example.com");
   assert.equal(normalizeRecipient("Sam"), null);
   assert.equal(normalizeRecipient("\" & do shell script \"id"), null);
+  // osascript would read a leading "-" as its own option (an extra script line).
+  assert.equal(normalizeRecipient("-e@x.com"), null);
+  assert.equal(normalizeRecipient("-lJavaScript@x.com"), null);
   assert.equal(normalizeRecipient(""), null);
   assert.equal(normalizeRecipient(42), null);
 });
@@ -51,7 +54,7 @@ test("a send hands the text to Messages through argv, never inside the script", 
   assert.ok(!("scope" in result) && !("fingerprint" in result) && !("text" in result));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].file, "/usr/bin/osascript");
-  assert.deepEqual(calls[0].args, ["-e", SEND_SCRIPT, "+14155550100", text]);
+  assert.deepEqual(calls[0].args, ["-e", SEND_SCRIPT, "--", "+14155550100", text]);
   assert.ok(!SEND_SCRIPT.includes(text));
 });
 
@@ -134,4 +137,39 @@ test("the server advertises messages_send, requires the token, and asks for the 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("a refusal before Messages had the text can be tried again with the same key; nothing else can", async () => {
+  let next = scriptError(-1743);
+  const { calls, messages } = fixture({ outcome: () => (next ? { error: next } : { stdout: "iMessage\n" }) });
+  const body = { scope: SCOPE, request_key: KEY, to: "+14155550100", text: "see you at 7" };
+  const denied = await messages.send(body);
+  assert.equal(denied.error_type, "messages_denied");
+  next = null; // the person clicked OK
+  const reworded = { ...body, text: "see you at 7!" }; // nothing went, so the retry may say it differently
+  const [again, together] = await Promise.all([messages.send(reworded), messages.send(reworded)]);
+  assert.equal(calls.length, 2, "two retries arriving together send one text");
+  const sent = [again, together].find((item) => !item.deduplicated);
+  assert.equal(sent.state, "sent");
+  assert.equal(sent.attempt, 2);
+  assert.equal(sent.message_id, denied.message_id);
+  assert.equal((await messages.send(reworded)).deduplicated, true);
+  await assert.rejects(messages.send(body), { errorType: "message_conflict" });
+  assert.equal(calls.length, 2);
+  assert.equal(messages.status(denied.message_id, SCOPE).state, "sent");
+
+  for (const final of [scriptError(9003), scriptError(-2700)]) {
+    const other = fixture({ outcome: () => ({ error: final }) });
+    const first = await other.messages.send(body);
+    const repeat = await other.messages.send(body);
+    assert.equal(repeat.deduplicated, true);
+    assert.equal(repeat.state, first.state);
+    assert.equal(other.calls.length, 1, "a refused or unknown send is never tried again under its key");
+  }
+});
+
+test("osascript reads nothing after -- as its own option", { skip: process.platform !== "darwin" }, async () => {
+  const { execFileSync } = require("node:child_process");
+  const echo = "on run argv\nreturn (item 1 of argv) & \"|\" & (item 2 of argv)\nend run";
+  assert.equal(execFileSync("/usr/bin/osascript", ["-e", echo, "--", "-e@x.com", "-s"]).toString().trim(), "-e@x.com|-s");
 });

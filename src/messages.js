@@ -24,12 +24,18 @@ const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 // Long enough for the person to answer the first-use Messages prompt.
 const SEND_TIMEOUT_MS = 60000;
 const digest = (value) => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+// Refusals that come before Messages has the text: nothing went, so the same
+// request may try again once the person fixes it (allows Messages, signs in,
+// corrects the handle). Every other end state stays final for that key.
+const NOT_SENT = new Set(["messages_denied", "messages_not_signed_in", "recipient_not_found"]);
 const failure = (message, statusCode = 400, errorType = "invalid_message") => Object.assign(new Error(message), { statusCode, errorType });
 
 // A phone number (digits with optional +, spaces, dashes, dots, parentheses)
 // or an email address: the two kinds of handle Messages sends to.
 const PHONE = /^\+?[0-9][0-9 ().-]{2,30}$/;
-const EMAIL = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,190}\.[^\s@<>"]{2,24}$/;
+// The first character is a letter or digit: a handle that starts with "-" would
+// be read by osascript as one of its own options (an extra script line).
+const EMAIL = /^[A-Za-z0-9][^\s@<>"]{0,63}@[A-Za-z0-9][^\s@<>"]{0,189}\.[^\s@<>"]{2,24}$/;
 
 function normalizeRecipient(value) {
   if (typeof value !== "string") return null;
@@ -137,18 +143,25 @@ function createMessages({ platform = process.platform, execute = execFile, now =
     return visible;
   };
   const prune = () => {
-    let entries;
-    try { entries = fs.readdirSync(root()).filter((name) => name.endsWith(".json")); }
+    let names;
+    try { names = fs.readdirSync(root()); }
     catch { return; }
     const records = [];
-    for (const name of entries) {
+    for (const name of names.filter((item) => item.endsWith(".json"))) {
       try { records.push({ name, at: fs.statSync(path.join(root(), name)).mtimeMs }); } catch { /* raced */ }
     }
     records.sort((a, b) => a.at - b.at);
     const excess = Math.max(0, records.length - MAX_RECEIPTS + 1);
+    const kept = new Set();
     records.forEach((entry, index) => {
       if (index < excess || now() - entry.at > RETENTION_MS) fs.rmSync(path.join(root(), entry.name), { force: true });
+      else kept.add(entry.name);
     });
+    // A retry's claim goes with its receipt.
+    for (const name of names) {
+      const owner = /^([a-f0-9]{64}\.json)\.attempt-\d+$/.exec(name)?.[1];
+      if (owner && !kept.has(owner)) fs.rmSync(path.join(root(), name), { force: true });
+    }
   };
 
   function status(id, scope) {
@@ -179,15 +192,29 @@ function createMessages({ platform = process.platform, execute = execFile, now =
     catch (cause) {
       if (cause.code !== "EEXIST") throw cause;
       const existing = load(id);
-      if (existing.scope !== body.scope || existing.fingerprint !== fingerprint) {
+      if (existing.scope !== body.scope) throw failure("This request key belongs to another chat.", 409, "message_conflict");
+      const attempt = (Number.isInteger(existing.attempt) ? existing.attempt : 1) + 1;
+      if (existing.state === "failed" && NOT_SENT.has(existing.error_type) && attempt <= 5) {
+        // Nothing was sent under this key. Claim the next attempt exclusively,
+        // so two retries arriving together still send at most one text.
+        try { fs.writeFileSync(`${file(id)}.attempt-${attempt}`, "", { flag: "wx", mode: 0o600 }); }
+        catch (claim) {
+          if (claim.code !== "EEXIST") throw claim;
+          return { ...receipt(load(id)), deduplicated: true };
+        }
+        Object.assign(record, { attempt });
+        save(record);
+      } else if (existing.fingerprint !== fingerprint) {
         throw failure("This request key was already used for a different text.", 409, "message_conflict");
+      } else {
+        // The same send again: never a second text. A send still in progress (or
+        // one whose process died mid-send) reports that, not a fresh attempt.
+        return { ...receipt(existing), deduplicated: true };
       }
-      // The same send again: never a second text. A send still in progress (or
-      // one whose process died mid-send) reports that, not a fresh attempt.
-      return { ...receipt(existing), deduplicated: true };
     }
     const outcome = await new Promise((resolve) => {
-      execute("/usr/bin/osascript", ["-e", SEND_SCRIPT, to, body.text], { timeout: SEND_TIMEOUT_MS, maxBuffer: 16384, windowsHide: true },
+      // "--" ends osascript's own options: nothing after it is read as a flag.
+      execute("/usr/bin/osascript", ["-e", SEND_SCRIPT, "--", to, body.text], { timeout: SEND_TIMEOUT_MS, maxBuffer: 16384, windowsHide: true },
         (error, stdout, stderr) => resolve(error ? { error: Object.assign(error, { stderr: error.stderr ?? stderr }) } : { stdout }));
     });
     const finished = outcome.error

@@ -25,10 +25,16 @@ in state `sending`, **before** it asks Messages, so:
 
 - the same `scope` and `request_key` again never sends a second text: it returns the first
   receipt with `deduplicated: true`, even while the first is still sending;
-- the same key with a different `to` or `text` is refused with `409 message_conflict`.
+- the same key with a different `to` or `text` is refused with `409 message_conflict`;
+- a receipt that failed before Messages had the text (`messages_denied`,
+  `messages_not_signed_in`, `recipient_not_found`) can be sent again with the same key, up to
+  five attempts, once the person fixes the cause. Each attempt is claimed exclusively, so two
+  retries arriving together still send one text. `send_refused` and `outcome_unknown` stay
+  final for their key.
 
 The recipient and text reach Messages as `osascript` arguments (`on run argv`), never as
-script source, so no text can change what runs. iMessage is used when the Mac is signed in to
+script source, after `--` so nothing is read as an `osascript` option, and a handle must start
+with a letter or digit, so no recipient or text can change what runs. iMessage is used when the Mac is signed in to
 it; otherwise the SMS service (Text Message Forwarding from an iPhone), if there is one.
 
 ### Receipt
