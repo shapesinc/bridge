@@ -216,6 +216,7 @@ agent is doing right now and has Stop.
 | Standalone install details, legacy `foreground` mode, dev notes | [docs/standalone-reference.md](docs/standalone-reference.md) |
 | Permissions, background service, Windows, keep-awake | [docs/platform-details.md](docs/platform-details.md) |
 | Screen, keyboard and mouse control | [docs/computer-control.md](docs/computer-control.md) · [Windows](scripts/windows/COMPUTER_CONTROL.md) |
+| Phone call events for hooks | [docs/computer-events.md](docs/computer-events.md) |
 | Recoverable shell commands | [docs/commands.md](docs/commands.md) |
 | Local Codex and Claude Code | [docs/local-agents.md](docs/local-agents.md) |
 | Account autofill for input forms | [docs/autofill-metadata.md](docs/autofill-metadata.md) |

@@ -11,6 +11,7 @@ const { keepAwake } = require("./awake");
 const { lidAwake } = require("./lid-awake");
 const { getPermissions, requestPermissions } = require("./permissions");
 const { disableStartup: disableStartupService } = require("./service");
+const { callWatcher } = require("./call-watch");
 
 const INITIAL_TUNNEL_WARMUP_MS = 30 * 60 * 1000;
 const EXTENDED_TUNNEL_WARMUP_MS = 60 * 60 * 1000;
@@ -37,7 +38,7 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
   // A caller that replaces keep-awake (tests, fixtures) must not change this computer's power settings either.
   lidFactory = awakeFactory === keepAwake ? lidAwake : () => ({ status: () => "disabled", start() {}, request() {}, stop() {} }),
   disableStartup = disableStartupService, signal, heartbeatMs = 30000, retryMs = 1000,
-  monotonicNow = () => performance.now() } = {}) {
+  monotonicNow = () => performance.now(), callWatcherFactory = callWatcher } = {}) {
   const config = readState("config");
   if (!config?.device_token) throw new Error("Run shapes-bridge install to connect this computer.");
   let stopping = false, server, tunnel, awake, lid, permissionBusy = false;
@@ -54,7 +55,38 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
     permissions: permissionState, error: lastError,
   });
   const log = (message) => process.stdout.write(`[${new Date().toISOString()}] ${message}\n`);
-  const shutdown = () => { stopping = true; wake?.(); tunnel?.child.kill(); server?.closeAllConnections?.(); server?.close(); awake?.stop(); lid?.stop(); };
+  // Events for the account's computer hooks (phone calls). shapesSI says in each heartbeat
+  // answer what to watch; a watcher runs only while asked. Unsent events wait for the
+  // next heartbeat, newest kept, so a short outage does not lose a call ending.
+  const outbox = [];
+  let sending = false;
+  const flushEvents = async () => {
+    if (sending || !outbox.length) return;
+    sending = true;
+    try {
+      while (outbox.length && !stopping) {
+        const batch = outbox.slice(0, 20);
+        await request(config.api, "/devices/events", { events: batch }, config.device_token, "POST", 10000);
+        outbox.splice(0, batch.length);
+      }
+    } catch (error) {
+      if (error.status === 400 || error.status === 401) outbox.length = 0;
+      log(`Computer events will be sent again: ${error.message}`);
+    } finally { sending = false; }
+  };
+  const calls = callWatcherFactory({
+    log,
+    onEvent(event) {
+      outbox.push(event);
+      if (outbox.length > 40) outbox.splice(0, outbox.length - 40);
+      void flushEvents();
+    },
+  });
+  const applyWatch = (watch) => {
+    if (Array.isArray(watch) && watch.includes("calls")) calls.start();
+    else calls.stop();
+  };
+  const shutdown = () => { stopping = true; wake?.(); calls.stop(); tunnel?.child.kill(); server?.closeAllConnections?.(); server?.close(); awake?.stop(); lid?.stop(); };
   if (signal?.aborted) stopping = true;
   signal?.addEventListener("abort", shutdown, { once: true });
   process.on("SIGINT", shutdown);
@@ -122,8 +154,11 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
             try {
               await refreshPermissions();
               if (stopping || tunnelExited) break;
-              await request(config.api, "/devices/heartbeat", { bridge_url: tunnel.url, token, permissions: permissionState }, config.device_token);
+              const reply = await request(config.api, "/devices/heartbeat", { bridge_url: tunnel.url, token, permissions: permissionState }, config.device_token);
               registeredEndpoint = { bridge_url: tunnel.url, token };
+              // An older shapesSI answer has no `watch`: watch nothing.
+              applyWatch(reply?.watch);
+              void flushEvents();
               warmupMs = INITIAL_TUNNEL_WARMUP_MS;
               if (stopping || tunnelExited) break;
               verified = true;
