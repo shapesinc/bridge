@@ -47,7 +47,8 @@ function isCodexPermissionDenial(item) {
 const FAILURE_HINTS = [
   ["auth_required", /not logged in|unauthori[sz]ed|\b401\b|invalid api key|authenticat|log ?in again|sign ?in again|token (?:has )?expired|refresh token/i,
     (name) => `Sign in to ${name} on this computer again, then retry.`],
-  ["usage_limit", /usage limit|rate limit|\b429\b|quota|too many requests|credit balance|out of credits/i,
+  // Claude Code's plan cap reads "You've hit your monthly spend limit ... your limit resets ...".
+  ["usage_limit", /usage limit|rate limit|spend(?:ing)? limit|hit your (?:[\w-]+ ){0,3}limit|limit resets|\b429\b|quota|too many requests|credit balance|out of credits/i,
     (name) => `The ${name} account on this computer hit a usage or rate limit. Wait for it to reset or check its plan, then retry.`],
   ["model_unavailable", /unknown model|invalid model|model\b[^.]{0,80}\b(?:not (?:found|supported|available)|does not exist|unsupported)/i,
     (name) => `The model configured for ${name} on this computer is unavailable. Choose a supported model in its settings, then retry.`],
