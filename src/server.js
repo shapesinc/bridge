@@ -14,6 +14,8 @@
 //   GET  /ls?path=      -> list a directory
 //   POST /open          -> open a file/app/url with the OS default {target}
 //   POST /computer      -> one observed desktop input or screenshot {scope, control}
+//   POST /messages/send -> text one phone number or email from this Mac's Messages {scope, request_key, to, text}
+//   GET  /messages/status -> that send's receipt {message_id, scope in query}
 //   GET  /agents        -> check local Codex and Claude Code readiness
 //   POST /agents/start  -> delegate {agent?, prompt, cwd?, workspace_write?, images?}
 //   GET  /agents/status -> wait up to 20 seconds for a job {job_id in query}
@@ -40,6 +42,7 @@ const { normalizeImages } = require("./agent-images");
 const { expandHome } = require("./local-workspace");
 const { bundledRuntime } = require("./bundled-runtime");
 const { createComputerControl } = require("./computer");
+const { createMessages } = require("./messages");
 const { createSession, startSessionTurn, readSession, sessionEvents } = require("./sessions");
 const { runtimeCapabilities } = require("./runtime-capabilities");
 const { runCommand: startCommandProcess } = require("./command-process");
@@ -52,6 +55,8 @@ const MAX_FILE_READ = 100000;
 const MAX_DIRECTORY_ENTRIES = 2000;
 
 const CAPABILITIES = {
+  message_send: "text one phone number or email from this Mac's own Messages app (requires messages_send)",
+  message_status: "the receipt of a text this chat sent, to recover a lost reply without sending again",
   computer: "observe the desktop screen or one app's window and send one keyboard/mouse action to that app (requires computer_control; app-scoped background control requires computer_app_control; on macOS a whole-screen view is look-only)",
   run: "run a shell command",
   write: "create or replace a file",
@@ -206,6 +211,7 @@ async function sysinfo(readElevation = elevationStatus) {
  * @returns {Promise<import('node:http').Server>}
  */
 function startServer({ port, token, computerControl = createComputerControl(), platform = process.platform, readElevation = elevationStatus,
+  messages = createMessages({ platform }),
   requestPermission = (permission) => writeState("permission-request", { permission }) }) {
   // A process's elevation cannot change while it runs, and on Windows each
   // check starts PowerShell. Keep the first definite answer instead of paying
@@ -238,7 +244,8 @@ function startServer({ port, token, computerControl = createComputerControl(), p
     try { requestPermission(permission); prompted.set(permission, Date.now()); return true; }
     catch { return false; }
   };
-  const DENIED = { accessibility_denied: "accessibility", screen_recording_denied: "screen_recording", automation_denied: "automation" };
+  const DENIED = { accessibility_denied: "accessibility", screen_recording_denied: "screen_recording", automation_denied: "automation",
+    messages_denied: "messages" };
   const withPermissionPrompt = (result) => {
     const permission = result && !result.success ? DENIED[result.error_type] : null;
     return permission && promptFor(permission) ? { ...result, permission, permission_prompt: "shown" } : result;
@@ -266,7 +273,8 @@ function startServer({ port, token, computerControl = createComputerControl(), p
         agent_images: true, agent_any_folder: true,
         ...runtimeCapabilities(), computer_control: computerControl.available(),
         computer_app_control: Boolean(computerControl.appControlAvailable?.()),
-        computer_brief_activation: Boolean(computerControl.appControlAvailable?.()) } });
+        computer_brief_activation: Boolean(computerControl.appControlAvailable?.()),
+        messages_send: messages.available() } });
     }
 
     // Everything below requires the token.
@@ -315,6 +323,24 @@ function startServer({ port, token, computerControl = createComputerControl(), p
         const result = await computerControl.execute(await readBody(req, 32768),
           { allowActivation: req.headers["x-shapes-computer-activation"] === "brief" });
         return sendJson(res, result.success ? 200 : 409, withPermissionPrompt(result));
+      }
+      if (route === "/messages/send" && method === "POST") {
+        try {
+          const result = await messages.send(await readBody(req, 65536));
+          log(`MESSAGES SEND: ${result.state}${result.deduplicated ? " (repeat, nothing sent)" : ""}`);
+          return sendJson(res, result.state === "sent" || result.deduplicated ? 200 : 409, withPermissionPrompt({ success: result.state === "sent", ...result }));
+        } catch (error) {
+          return sendJson(res, error.statusCode || 400, { success: false, error: error.message, error_type: error.errorType || "invalid_message" });
+        }
+      }
+      if (route === "/messages/status" && method === "GET") {
+        try {
+          if ([...url.searchParams.keys()].some((key) => !["message_id", "scope"].includes(key))) throw new Error("Supply only message_id and scope.");
+          const result = messages.status(url.searchParams.get("message_id"), url.searchParams.get("scope"));
+          return sendJson(res, 200, { success: result.state === "sent", ...result });
+        } catch (error) {
+          return sendJson(res, error.statusCode || 400, { success: false, error: error.message, error_type: error.errorType || "invalid_message" });
+        }
       }
       if (route === "/sessions/create" && method === "POST") {
         try { return sendJson(res, 200, await createSession(await readBody(req))); }

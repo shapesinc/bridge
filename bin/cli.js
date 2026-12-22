@@ -158,7 +158,7 @@ async function main() {
     return;
   }
   if (["--help", "help", "-h"].includes(command)) {
-    log("shapesSI Bridge\n  install       Pair once and install the background connection\n  status        Connection and native permission status\n  restart       Restart the background connection\n  update        Install the latest shapesSI Bridge without pairing again\n  open          What opening the app does: restart, or resume when paused\n  pause         Disconnect and stop automatic startup\n  resume        Reconnect and restore automatic startup\n  permissions   Set up every computer permission in one pass (or name one:\n                accessibility, screen_recording, full_disk_access, automation)\n  awake on|off  Keep the computer awake while connected\n  logs          Recent local activity (may contain private command text)\n  acknowledge-command  Release a stuck command lock after checking that\n                nothing from it is still running (status shows when one is pending)\n  uninstall     Revoke account access and remove the background service\n  foreground    Temporary legacy connection until the terminal closes\n\nInstall options: --name <name>, --no-open, --no-awake, --no-permissions\nDevelopment: --api-url http://127.0.0.1:<port>, --state-dir <directory>");
+    log("shapesSI Bridge\n  install       Pair once and install the background connection\n  status        Connection and native permission status\n  restart       Restart the background connection\n  update        Install the latest shapesSI Bridge without pairing again\n  open          What opening the app does: restart, or resume when paused\n  pause         Disconnect and stop automatic startup\n  resume        Reconnect and restore automatic startup\n  permissions   Set up every computer permission in one pass (or name one:\n                accessibility, screen_recording, full_disk_access, automation,\n                messages)\n  awake on|off  Keep the computer awake while connected\n  logs          Recent local activity (may contain private command text)\n  acknowledge-command  Release a stuck command lock after checking that\n                nothing from it is still running (status shows when one is pending)\n  uninstall     Revoke account access and remove the background service\n  foreground    Temporary legacy connection until the terminal closes\n\nInstall options: --name <name>, --no-open, --no-awake, --no-permissions\nDevelopment: --api-url http://127.0.0.1:<port>, --state-dir <directory>");
     return;
   }
   const config = readState("config");
@@ -197,7 +197,7 @@ async function main() {
   } else if (command === "permissions") {
     if (config.paused || config.revoked) throw new Error("Resume the computer connection before requesting native permissions.");
     const permission = argv[1];
-    if (permission && !["accessibility", "screen_recording", "full_disk_access", "automation"].includes(permission)) throw new Error("Unknown permission. Run help for the supported permission names.");
+    if (permission && !["accessibility", "screen_recording", "full_disk_access", "automation", "messages"].includes(permission)) throw new Error("Unknown permission. Run help for the supported permission names.");
     if (!permission) { await guidedPermissions(); return; }
     writeState("permission-request", { permission });
     log("Permission requested from the installed background app. Approve the prompt or turn on shapesSI Bridge in the System Settings pane that opens.");
