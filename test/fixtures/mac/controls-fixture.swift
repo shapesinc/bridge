@@ -30,6 +30,13 @@ rows.isEditable = false
 scroll.documentView = rows
 let field = LettersField(frame: NSRect(x: 10, y: 20, width: 300, height: 24))
 front.contentView!.addSubview(scroll)
+let agree = NSButton(checkboxWithTitle: "Agree", target: nil, action: nil)
+agree.frame = NSRect(x: 320, y: 20, width: 90, height: 24)
+agree.state = .on
+front.contentView!.addSubview(agree)
+let total = NSTextField(labelWithString: "Total: 42 tickets")
+total.frame = NSRect(x: 10, y: 320, width: 300, height: 20)
+front.contentView!.addSubview(total)
 front.contentView!.addSubview(field)
 let secret = NSButton(title: "Behind", target: nil, action: nil)
 secret.frame = NSRect(x: 20, y: 20, width: 120, height: 30)

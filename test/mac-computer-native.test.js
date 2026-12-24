@@ -149,6 +149,12 @@ test("hidden tabs, long scrolls and refused text are reported as they are", { sk
     const typed = native({ operation: "type", text: "x", expected: expected(reply.result) });
     assert.equal(typed.error_type, "window_unavailable");
   });
+  await t.test("plain text and a box's state are readable without the picture", () => {
+    const view = front();
+    assert.ok(view.text.includes("Total: 42 tickets"), JSON.stringify(view.text));
+    assert.equal(view.elements.find((e) => e.label === "Agree").on, true);
+    assert.equal(view.more_elements, false);
+  });
   await t.test("a scroll moves about as far as asked, and says when it can't", async () => {
     const view = front(), at = [200 * view.width / view.bounds.width, 150 * view.height / view.bounds.height];
     const reply = native({ operation: "scroll", point: at, dx: 0, dy: -600, expected: expected(view) });
