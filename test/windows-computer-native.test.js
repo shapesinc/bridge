@@ -134,9 +134,8 @@ test("Windows works in one covered window without taking the front or the pointe
   assert.equal(apps.success, true, apps.error);
   const app = apps.result.apps.filter(entry => entry.bundle_id === "computerfixture.exe");
   assert.equal(app.length, 2, JSON.stringify(apps.result.apps));
-  // Windows decides which of the two is in front.
-  const target = app.find(entry => !entry.frontmost);
-  assert.ok(target && app.some(entry => entry.frontmost), JSON.stringify(app));
+  // Listed front to back: the last one is covered by the other.
+  const target = app[1], order = JSON.stringify(app);
   const first = await run({ operation: "observe", app: "ComputerFixture", window_id: target.windows[0].window_id });
   assert.equal(first.success, true, `${first.error_type}: ${first.error}`);
   const behind = fixtures.find(f => f.child.pid === first.result.app.pid), front = fixtures.find(f => f !== behind);
@@ -184,6 +183,6 @@ test("Windows works in one covered window without taking the front or the pointe
   assert.equal(behind.state().passwordLength, 0);
   assert.equal(behind.state().activations, activations, "the covered window never came forward");
   assert.equal(front.state().text, others.text); assert.equal(front.state().clicks, others.clicks);
-  assert.equal((await run({ operation: "apps" })).result.apps.find(entry => entry.frontmost)?.windows[0].window_id,
-    app.find(entry => entry.frontmost).windows[0].window_id, "the person's window stayed in front");
+  const after = (await run({ operation: "apps" })).result.apps.filter(entry => entry.bundle_id === "computerfixture.exe");
+  assert.equal(JSON.stringify(after), order, "the windows kept their order and focus");
 });
