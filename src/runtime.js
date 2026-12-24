@@ -15,6 +15,8 @@ const { callWatcher } = require("./call-watch");
 
 const INITIAL_TUNNEL_WARMUP_MS = 30 * 60 * 1000;
 const EXTENDED_TUNNEL_WARMUP_MS = 60 * 60 * 1000;
+const RATE_LIMIT_RETRY_MS = 60 * 1000;
+const RATE_LIMIT_MAX_RETRY_MS = 5 * 60 * 1000;
 
 function enablePrivateLog() {
   const file = path.join(stateDir(), "service.log");
@@ -138,12 +140,13 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
       if (fs.existsSync(path.join(stateDir(), "permission-request.json"))) void refreshPermissions();
     }, 1000);
     permissionTimer.unref();
-    let attempts = 0, warmupMs = INITIAL_TUNNEL_WARMUP_MS;
+    let attempts = 0, rateLimits = 0, warmupMs = INITIAL_TUNNEL_WARMUP_MS;
     try {
       while (!stopping) {
         try {
           connection = "connecting"; status();
           tunnel = await tunnelFactory({ port: server.address().port, log });
+          rateLimits = 0;
           let tunnelExited = tunnel.child.exitCode !== null && tunnel.child.exitCode !== undefined;
           tunnel.child.once("exit", () => { tunnelExited = true; wake?.(); });
           tunnel.child.once("error", () => { tunnelExited = true; wake?.(); });
@@ -201,7 +204,11 @@ async function runDaemon({ serve = startServer, tunnelFactory = startTunnel, req
         } catch (error) {
           if (stopping) break;
           connection = "reconnecting"; lastError = error.message; status(); log(lastError);
-          await sleep(Math.min(60000, retryMs * 2 ** Math.min(attempts++, 6)) + Math.floor(Math.random() * retryMs));
+          // Quick retries keep a refused network refused, so wait longer for those.
+          const delay = error.code === "tunnel_rate_limited"
+            ? Math.min(RATE_LIMIT_MAX_RETRY_MS, RATE_LIMIT_RETRY_MS * 2 ** Math.min(rateLimits++, 3))
+            : Math.min(60000, retryMs * 2 ** Math.min(attempts++, 6));
+          await sleep(delay + Math.floor(Math.random() * retryMs));
         } finally { tunnel?.child.kill(); tunnel = null; }
       }
     } finally { clearInterval(permissionTimer); }
