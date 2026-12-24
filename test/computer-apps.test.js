@@ -150,6 +150,7 @@ test("Windows binds one app's window to its process, and keys take the one real 
   } });
   const run = (c) => control.execute({ scope: SCOPE, control: c });
   const first = await run({ operation: "observe", app: "Notepad" });
+  assert.equal(control.appControlAvailable(), true); assert.equal(control.briefActivationAvailable(), false);
   assert.equal(first.delivery, undefined, "only a Mac promises background delivery for every reply");
   const typing = run({ operation: "type", text: "a", observation_id: first.result.observation_id });
   await new Promise((r) => setImmediate(r));

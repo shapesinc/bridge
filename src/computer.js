@@ -247,6 +247,6 @@ function createComputerControl({ platform = process.platform, binary = nativePat
     } catch { return failure("native_control_failed", "Computer control failed. Observe before continuing.", { outcome_unknown: control.operation !== "observe" }); }
     finally { if (exclusive) busy = false; }
   }
-  return { execute, available, appControlAvailable, close: () => cursor?.close() };
+  return { execute, available, appControlAvailable, briefActivationAvailable: () => background && appControlAvailable(), close: () => cursor?.close() };
 }
 module.exports = { createComputerControl, validateControl, nativePath };
