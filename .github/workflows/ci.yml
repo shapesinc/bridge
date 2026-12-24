@@ -112,3 +112,25 @@ jobs:
           ['--parent-pid',String(process.pid),'--',process.env.SHAPES_TEST_MEDIUM_PROCESS,'--',process.execPath,
           '--test','--test-concurrency=1','test/computer.test.js','test/windows-computer.test.js','test/windows-computer-native.test.js'],
           {stdio:'inherit',windowsHide:true});if(r.error)throw r.error;process.exit(r.status===null?1:r.status)"
+
+  # Hosted Mac runners are signed in to a desktop. The first step says whether
+  # they also allow Accessibility and Screen Recording, so a lost permission
+  # reads as that and not as a broken helper.
+  mac-runtime:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compile the computer helper
+        run: xcrun swiftc -parse-as-library scripts/mac/computer.swift scripts/mac/cursor.swift -o "$RUNNER_TEMP/computer"
+      - name: Check the desktop and its permissions
+        run: |
+          reply="$(echo '{"operation":"observe","app":"Finder"}' | "$RUNNER_TEMP/computer")"
+          echo "$reply" | node -e 'const r=JSON.parse(require("fs").readFileSync(0));console.log(r.error_type||"ok",r.error||"");process.exit(["accessibility_denied","screen_recording_denied","session_unavailable"].includes(r.error_type)?1:0)'
+      - name: Native Mac tests
+        run: node --test test/mac-computer-native.test.js
+        env:
+          SHAPES_TEST_COMPUTER_HELPER: ${{ runner.temp }}/computer
