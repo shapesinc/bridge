@@ -196,8 +196,25 @@ func axWindows(_ appElement: AXUIElement) -> [AXUIElement] {
 
 // Electron/Chromium apps (Slack, Discord, VS Code...) only expose their
 // accessibility tree after a client asks for it.
-func enableAccessibilityTree(_ appElement: AXUIElement) {
-    AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+// Chrome itself ignores the first attribute and answers to the second.
+func enableAccessibilityTree(_ appElement: AXUIElement, chromium: Bool = false) {
+    let manual = AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    if manual != .success, chromium, (axValue(appElement, "AXEnhancedUserInterface") as Bool?) != true {
+        AXUIElementSetAttributeValue(appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+    }
+}
+// A page's controls arrive after the window's own buttons, so a window with
+// elements can still be missing its page.
+func pageIsListed(_ window: AXUIElement) -> Bool {
+    var queue = [window], next = 0
+    while next < queue.count, next < 1500 {
+        let element = queue[next]; next += 1
+        let children: [AXUIElement] = axValue(element, kAXChildrenAttribute) ?? []
+        if (axValue(element, kAXRoleAttribute) as String?) == "AXWebArea" {
+            if !children.isEmpty { return true }
+        } else { queue += children }
+    }
+    return false
 }
 
 // The same deterministic walk runs in the observing and the acting process,
@@ -289,7 +306,9 @@ func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
     abs(a.minX - b.minX) < 2 && abs(a.minY - b.minY) < 2 && abs(a.width - b.width) < 2 && abs(a.height - b.height) < 2
 }
 
-struct AppWindow { let app: NSRunningApplication; let appElement: AXUIElement; let window: AXUIElement; let frame: CGRect; let windowID: CGWindowID }
+// `window` is nil when the app doesn't list this window to Accessibility (it is
+// on another desktop, or a tab that isn't showing): it can be seen, not used.
+struct AppWindow { let app: NSRunningApplication; let appElement: AXUIElement; let window: AXUIElement?; let frame: CGRect; let windowID: CGWindowID }
 
 @available(macOS 12.3, *) @MainActor
 func resolveWindow(pid: pid_t, windowID: CGWindowID?) async throws -> (AppWindow, SCWindow) {
@@ -307,19 +326,22 @@ func resolveWindow(pid: pid_t, windowID: CGWindowID?) async throws -> (AppWindow
     }
     if windowID != nil && window.windowID != windowID! { throw fail("desktop_changed", "That window closed. Observe the app again.") }
     let appElement = AXUIElementCreateApplication(pid)
-    enableAccessibilityTree(appElement)
+    enableAccessibilityTree(appElement, chromium: drawsOnlyWhenVisible(app))
     // Match the capture window to its accessibility window by window id. Two
     // windows of one app often share a frame (two browser windows), and a sheet
     // (an Open or Save panel) is a window of its own that the app lists under
-    // the window it is attached to, so the frame alone picks the wrong one.
+    // the window it is attached to, so the frame alone picks the wrong one. The
+    // nearest frame is used only when ids can't be read at all: otherwise it
+    // would hand over the controls of a different window.
     let listed = axWindows(appElement)
-    let axWindow = listed.first { axWindowID($0) == window.windowID }
+    let idsReadable = listed.contains { axWindowID($0) != nil }
+    let axWindow: AXUIElement? = listed.first { axWindowID($0) == window.windowID }
         ?? listed.first { axSheets($0).contains { axWindowID($0) == window.windowID } }
-        ?? listed.min { a, b in
+        ?? (idsReadable ? nil : listed.min { a, b in
         let fa = axFrame(a) ?? .zero, fb = axFrame(b) ?? .zero
         return abs(fa.minX - window.frame.minX) + abs(fa.minY - window.frame.minY) + abs(fa.width - window.frame.width)
             < abs(fb.minX - window.frame.minX) + abs(fb.minY - window.frame.minY) + abs(fb.width - window.frame.width)
-    } ?? appElement
+    } ?? appElement)
     return (AppWindow(app: app, appElement: appElement, window: axWindow, frame: window.frame, windowID: window.windowID), window)
 }
 
@@ -364,14 +386,20 @@ func observeApp(_ request: [String: Any]) async throws -> [String: Any] {
     }
     guard var (target, scWindow) = resolved else { throw fail("window_unavailable", "That app has no open window yet. Observe it again shortly.") }
     var raised = false
-    if drawsOnlyWhenVisible(app), fullyCovered(target.windowID, target.frame),
-       AXUIElementPerformAction(target.window, kAXRaiseAction as CFString) == .success {
+    let chromium = drawsOnlyWhenVisible(app)
+    if chromium, let window = target.window, fullyCovered(target.windowID, target.frame),
+       AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success {
         raised = true
         try await Task.sleep(nanoseconds: 700_000_000)
         (target, scWindow) = try await resolveWindow(pid: app.processIdentifier, windowID: target.windowID)
     }
     // Let a just-enabled Electron accessibility tree populate.
-    if collectElements(target.window, limit: 1).isEmpty { try await Task.sleep(nanoseconds: 400_000_000) }
+    if let window = target.window {
+        if collectElements(window, limit: 1).isEmpty { try await Task.sleep(nanoseconds: 400_000_000) }
+        if chromium {
+            for _ in 0..<15 where !pageIsListed(window) { try await Task.sleep(nanoseconds: 200_000_000) }
+        }
+    }
     let frame = target.frame
     let scale = min(1, 1600 / max(frame.width, frame.height))
     let config = SCStreamConfiguration()
@@ -395,7 +423,7 @@ func observeApp(_ request: [String: Any]) async throws -> [String: Any] {
         throw fail("capture_failed", "Could not produce a bounded screenshot.")
     }
     let sx = Double(image.width) / frame.width, sy = Double(image.height) / frame.height
-    let elements = collectElements(target.window)
+    let elements = target.window.map { collectElements($0) } ?? []
     var listed: [[String: Any]] = [], identities: [[String: Any]] = []
     for (index, element) in elements.enumerated() {
         guard let f = axFrame(element) else { continue }
@@ -411,7 +439,7 @@ func observeApp(_ request: [String: Any]) async throws -> [String: Any] {
             "bounds": rectangle(frame), "window_id": Int(target.windowID), "window_title": clip(scWindow.title, 120) ?? "",
             "app": ["pid": app.processIdentifier, "bundle_id": app.bundleIdentifier ?? "", "name": app.localizedName ?? ""],
             "frontmost": ["pid": Int(front?.processIdentifier ?? 0), "bundle_id": front?.bundleIdentifier ?? "", "name": front?.localizedName ?? ""] as [String: Any],
-            "launched": launched, "raised": raised, "elements": listed, "element_identities": identities,
+            "launched": launched, "raised": raised, "controls_unavailable": target.window == nil, "elements": listed, "element_identities": identities,
             "image_base64": jpeg.base64EncodedString(), "image_content_type": "image/jpeg"]
 }
 
@@ -569,6 +597,9 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
           abs(target.frame.width - (bounds["width"] ?? .nan)) < 2, abs(target.frame.height - (bounds["height"] ?? .nan)) < 2 else {
         throw fail("desktop_changed", "The window moved or resized. Observe the app again.")
     }
+    guard let window = target.window else {
+        throw fail("window_unavailable", "That window is on another desktop or in a hidden tab, so its controls can't be used. Nothing was sent. Use another window of this app or its menu, or ask the person to show it.")
+    }
     let frame = target.frame
     let operation = request["operation"] as? String ?? ""
     let typing = ["type", "press_key", "set_text"].contains(operation)
@@ -577,7 +608,7 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
     }
     func element(_ index: Int) throws -> AXUIElement {
         let identities = expected["element_identities"] as? [[String: Any]] ?? []
-        let elements = collectElements(target.window)
+        let elements = collectElements(window)
         guard index >= 0, index < elements.count, let identity = identities.first(where: { ($0["index"] as? Int) == index }),
               let role = identity["role"] as? String, (axValue(elements[index], kAXRoleAttribute) as String?) == role,
               let saved = identity["frame"] as? [String: Double], let now = axFrame(elements[index]),
@@ -617,31 +648,31 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
     func focusWindow() -> Bool {
         func observedHasFocus() -> Bool {
             guard let focused: AXUIElement = axValue(target.appElement, kAXFocusedWindowAttribute) else { return false }
-            guard let id = axWindowID(focused), let own = axWindowID(target.window) else {
+            guard let id = axWindowID(focused), let own = axWindowID(window) else {
                 return axFrame(focused).map { sameFrame($0, frame) } ?? false
             }
-            return id == own || id == CGWindowID(windowID) || axSheets(target.window).contains { axWindowID($0) == id }
+            return id == own || id == CGWindowID(windowID) || axSheets(window).contains { axWindowID($0) == id }
         }
         if observedHasFocus() { return true }
-        AXUIElementSetAttributeValue(target.window, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
         return observedHasFocus()
     }
     if ["type", "press_key"].contains(operation), !focusWindow() {
         throw fail("target_not_focused", "Keys would go to another window of this app. Click a field in the observed window first.")
     }
-    var pointer: [String: Double] = [:], shortcut: [String]?, focusedText: String?
+    var pointer: [String: Double] = [:], shortcut: [String]?, focusedText: String?, textApplied: Bool?, scrolled: Bool?
     // Server-owned: whether a command the app turns off in the background may
     // run through a split-second activation (see activateBriefly).
     let mayActivate = request["allow_activation"] as? Bool == true && skyLight != nil && !target.app.isActive
     var activation: [String: Any]?, documentSaved: Bool?
     func runBriefly(_ item: AXUIElement, _ label: String) throws {
-        let before = savesDocument(item) ? documentModified(target.window) : nil
+        let before = savesDocument(item) ? documentModified(window) : nil
         AXUIElementSetMessagingTimeout(item, 0.25)
         activation = try activateBriefly(target.app, target.appElement, window: CGWindowID(windowID), label: label) { AXUIElementPerformAction(item, kAXPressAction as CFString) }
         guard let before else { return }
         documentSaved = false
         for _ in 0..<30 {
-            if let now = documentModified(target.window), now != before { documentSaved = true; break }
+            if let now = documentModified(window), now != before { documentSaved = true; break }
             pause(0.05)
         }
     }
@@ -739,6 +770,12 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
         AXUIElementSetAttributeValue(e, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         guard AXUIElementSetAttributeValue(e, kAXValueAttribute as CFString, text as CFString) == .success else {
             throw fail("not_editable", "That element does not accept text. Click it, then use type.")
+        }
+        // Accessibility can report success for text a field didn't keep.
+        textApplied = false
+        for _ in 0..<12 {
+            if (axValue(e, kAXValueAttribute) as String?) == text { textApplied = true; break }
+            pause(0.05)
         }
         method = "accessibility"
     case "type":
@@ -846,8 +883,15 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
                 if (axValue(e, kAXRoleAttribute) as String?) == "AXScrollArea",
                    let bar: AXUIElement = axValue(e, kAXVerticalScrollBarAttribute),
                    let value: NSNumber = axValue(bar, kAXValueAttribute), let area = axFrame(e), area.height > 0 {
-                    let next = min(1, max(0, value.doubleValue - Double(dy) / Double(area.height) * 0.25))
-                    if AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, NSNumber(value: next)) == .success { method = "accessibility" }
+                    // The bar runs 0...1 over the part of the content that isn't showing.
+                    let content = ((axValue(e, kAXContentsAttribute) as [AXUIElement]?) ?? []).compactMap(axFrame).map(\.height).max() ?? 0
+                    let hidden = content - area.height
+                    let next = min(1, max(0, value.doubleValue - (hidden > 1 ? Double(dy) / Double(hidden) : Double(dy) / Double(area.height) * 0.25)))
+                    if AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, NSNumber(value: next)) == .success {
+                        method = "accessibility"
+                        pause(0.05)
+                        scrolled = abs(((axValue(bar, kAXValueAttribute) as NSNumber?)?.doubleValue ?? value.doubleValue) - value.doubleValue) > 0.0001
+                    }
                     break
                 }
                 current = axValue(e, kAXParentAttribute)
@@ -896,6 +940,8 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
                                 "message": "Sent to that app only. Observe the app again to verify the result."]
     if !pointer.isEmpty { reply["pointer"] = pointer }
     if let shortcut { reply["shortcut"] = shortcut }
+    if let textApplied { reply["text_applied"] = textApplied }
+    if let scrolled { reply["scrolled"] = scrolled }
     if let focusedText { reply["focused_text"] = focusedText }
     if let activation { reply["activation"] = activation }
     if let documentSaved { reply["document_saved"] = documentSaved }
