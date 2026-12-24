@@ -12,6 +12,19 @@ foreach ($reference in $references) {
   if (-not (Test-Path $file)) { throw "Missing framework reference: $reference" }
   $arguments += "/reference:$file"
 }
-$arguments += (Join-Path $PSScriptRoot 'Computer.cs')
-& $compiler @arguments
-if ($LASTEXITCODE -ne 0) { throw 'The Windows computer helper did not compile.' }
+# Embedded into the helper (/link), so it stays one file.
+$work = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $work | Out-Null
+try {
+  $importer = Join-Path $work 'ImportUia.exe'
+  & $compiler /nologo /target:exe /platform:x64 "/out:$importer" (Join-Path $PSScriptRoot 'ImportUia.cs')
+  if ($LASTEXITCODE -ne 0) { throw 'The UI Automation importer did not compile.' }
+  $interop = Join-Path $work 'UIA.dll'
+  & $importer $interop
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $interop)) { throw 'The UI Automation interface could not be read from Windows.' }
+  $arguments += "/link:$interop"
+  $arguments += (Join-Path $PSScriptRoot 'Computer.cs')
+  $arguments += (Join-Path $PSScriptRoot 'AppControl.cs')
+  & $compiler @arguments
+  if ($LASTEXITCODE -ne 0) { throw 'The Windows computer helper did not compile.' }
+} finally { Remove-Item -Recurse -Force $work }

@@ -27,7 +27,7 @@ internal sealed class ControlFailure : Exception {
     }
 }
 
-internal static class Computer {
+internal static partial class Computer {
     private const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
     private const uint MOVE = 0x0001, LEFT_DOWN = 0x0002, LEFT_UP = 0x0004, RIGHT_DOWN = 0x0008, RIGHT_UP = 0x0010;
     private const uint WHEEL = 0x0800, HWHEEL = 0x1000, NO_COALESCE = 0x2000, VIRTUAL_DESKTOP = 0x4000, ABSOLUTE = 0x8000;
@@ -209,6 +209,20 @@ internal static class Computer {
         } finally { ReleaseDC(IntPtr.Zero, source); }
     }
 
+    private static byte[] Jpeg(Bitmap capture, int width, int height) {
+        using (var scaled = new Bitmap(width, height, PixelFormat.Format24bppRgb))
+        using (var target = Graphics.FromImage(scaled))
+        using (var output = new MemoryStream())
+        using (var parameters = new EncoderParameters(1)) {
+            target.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            target.DrawImage(capture, new Rectangle(0, 0, width, height));
+            parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 80L);
+            scaled.Save(output, ImageCodecInfo.GetImageEncoders().First(codec => codec.MimeType == "image/jpeg"), parameters);
+            if (output.Length > 3000000) throw Fail("capture_failed", "Could not produce a bounded screenshot.");
+            return output.ToArray();
+        }
+    }
+
     private static Dictionary<string, object> Observe(Dictionary<string, object> request) {
         var app = ActiveApp();
         var displays = Displays(); var display = SelectDisplay(displays, Value(request, "display_id"));
@@ -223,17 +237,7 @@ internal static class Computer {
         using (var graphics = Graphics.FromImage(capture)) {
             CaptureDisplay(graphics, bounds);
             CursorImage(graphics, bounds);
-            using (var scaled = new Bitmap(width, height, PixelFormat.Format24bppRgb))
-            using (var target = Graphics.FromImage(scaled))
-            using (var output = new MemoryStream())
-            using (var parameters = new EncoderParameters(1)) {
-                target.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                target.DrawImage(capture, new Rectangle(0, 0, width, height));
-                parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 80L);
-                scaled.Save(output, ImageCodecInfo.GetImageEncoders().First(codec => codec.MimeType == "image/jpeg"), parameters);
-                if (output.Length > 3000000) throw Fail("capture_failed", "Could not produce a bounded screenshot.");
-                image = output.ToArray();
-            }
+            image = Jpeg(capture, width, height);
         }
         var after = SelectDisplay(Displays(), display.Id);
         if (!SameApp(app, ActiveApp()) || after.Bounds != bounds || after.Device != display.Device)
@@ -266,13 +270,17 @@ internal static class Computer {
         string sid = TokenSid(token, 25).Value; // TokenIntegrityLevel, SID_AND_ATTRIBUTES.
         return Int32.Parse(sid.Substring(sid.LastIndexOf('-') + 1), CultureInfo.InvariantCulture);
     }
-    private static void InputAuthority(Foreground app) {
-        IntPtr target = Token(app.Pid), own = IntPtr.Zero;
+    // Only this person's own, non-elevated apps.
+    private static void AppAuthority(int pid) {
+        IntPtr target = Token(pid), own = IntPtr.Zero;
         try {
             own = Token(Process.GetCurrentProcess().Id);
             if (!TokenSid(target, 1).Equals(TokenSid(own, 1)) || Integrity(target) > Integrity(own) || Integrity(own) > 8192)
                 throw Fail("accessibility_denied", "Computer input is limited to your normal, non-elevated Windows apps.");
         } finally { CloseHandle(target); if (own != IntPtr.Zero) CloseHandle(own); }
+    }
+    private static void InputAuthority(Foreground app) {
+        AppAuthority(app.Pid);
         // Do not alter physical key state or mix a generated chord with a key
         // the person is holding. Wait for another observation instead.
         foreach (int key in new int[] { 1, 2, 4, 5, 6, 16, 17, 18, 91, 92 })
@@ -438,12 +446,28 @@ internal static class Computer {
         return result;
     }
 
+    private static bool AppScoped(Dictionary<string, object> request) {
+        var expected = Value(request, "expected") as Dictionary<string, object>;
+        return Value(request, "app") is string || (expected != null && Text(expected, "mode") == "app");
+    }
+    private static Dictionary<string, object> Run(Dictionary<string, object> request) {
+        string operation = Text(request, "operation");
+        if (operation == "apps") return Apps();
+        if (operation == "observe") return AppScoped(request) ? ObserveApp(request) : Observe(request);
+        if (AppScoped(request)) return InputApp(request);
+        if (operation == "set_text" || operation == "menu") throw Fail("invalid_arguments", "Observe with app first.");
+        return Input(request);
+    }
+
     private static void ValidateFields(Dictionary<string, object> request) {
         string operation = Text(request, "operation");
         string fields;
         switch (operation) {
-            case "observe": fields = "operation display_id"; break;
-            case "click": fields = "operation expected point button click_count"; break;
+            case "apps": fields = "operation"; break;
+            case "observe": fields = Value(request, "app") == null ? "operation display_id" : "operation app window_id"; break;
+            case "click": fields = AppScoped(request) ? "operation expected point element button click_count" : "operation expected point button click_count"; break;
+            case "set_text": fields = "operation expected element text"; break;
+            case "menu": fields = "operation expected path"; break;
             case "move": fields = "operation expected point"; break;
             case "drag": fields = "operation expected point to"; break;
             case "scroll": fields = "operation expected point dx dy"; break;
@@ -462,15 +486,15 @@ internal static class Computer {
             // PMv2 is available on supported Windows 10/11 builds. Never silently
             // mix logical screenshot coordinates with physical SendInput units.
             if (SetThreadDpiAwarenessContext(new IntPtr(-4)) == IntPtr.Zero) throw Fail("unsupported", "Computer control requires Windows 10 version 1703 or newer.");
-            var bytes = new byte[32769]; int count = 0;
+            var bytes = new byte[131073]; int count = 0;
             using (Stream input = Console.OpenStandardInput()) {
                 while (count < bytes.Length) { int read = input.Read(bytes, count, bytes.Length - count); if (read == 0) break; count += read; }
             }
-            if (count == 0 || count > 32768) throw Fail("invalid_arguments", "Invalid computer request.");
+            if (count == 0 || count > 131072) throw Fail("invalid_arguments", "Invalid computer request.");
             var request = Json.DeserializeObject(new UTF8Encoding(false, true).GetString(bytes, 0, count)) as Dictionary<string, object>;
             if (request == null) throw Fail("invalid_arguments", "Invalid computer request.");
             ValidateFields(request);
-            reply = Map("success", true, "result", Text(request, "operation") == "observe" ? Observe(request) : Input(request));
+            reply = Map("success", true, "result", Run(request));
         } catch (ControlFailure error) {
             reply = Map("success", false, "error_type", error.Code, "error", error.Message, "dispatched", error.Dispatched, "outcome_unknown", error.Unknown);
         } catch {

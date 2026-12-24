@@ -20,6 +20,10 @@ internal sealed class ComputerFixture : Form {
     private readonly TextBox password = new TextBox { UseSystemPasswordChar = true, Location = new Point(20, 140), Size = new Size(200, 32), Name = "Protected test input" };
     private readonly Button button = new Button { Text = "Count", Location = new Point(20, 190), Size = new Size(130, 50) };
     private readonly InputArea area = new InputArea { Location = new Point(180, 190), Size = new Size(340, 180), BackColor = Color.LightBlue, TabStop = true };
+    // Beside the original controls, so their positions stay as they were.
+    private readonly ListBox rows = new ListBox { Location = new Point(560, 20), Size = new Size(180, 200), Name = "Rows", AccessibleName = "Rows" };
+    private readonly CheckBox check = new CheckBox { Text = "Agree", Location = new Point(560, 240), Size = new Size(160, 30) };
+    private int activations;
     private int clicks, moves, wheels, drags, downs, ups, saves, saveFailures;
     private string lastSaveError = "";
     private bool dragging;
@@ -33,9 +37,11 @@ internal sealed class ComputerFixture : Form {
     private ComputerFixture(string path) {
         statusPath = path;
         Text = "shapesSI owned Windows acceptance fixture";
-        Size = new Size(580, 440); StartPosition = FormStartPosition.CenterScreen;
+        Size = new Size(780, 440); StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
-        Controls.AddRange(new Control[] { text, password, button, area });
+        Controls.AddRange(new Control[] { text, password, button, area, rows, check });
+        for (int i = 0; i < 200; i++) rows.Items.Add("row " + i);
+        Activated += delegate { activations++; };
         button.Click += delegate { clicks++; };
         area.MouseDown += delegate { downs++; dragging = true; };
         area.MouseMove += delegate { moves++; };
@@ -52,7 +58,7 @@ internal sealed class ComputerFixture : Form {
     private void Save() {
         var state = new Dictionary<string, object> {
             { "pid", Process.GetCurrentProcess().Id }, { "text", text.Text }, { "passwordLength", password.Text.Length },
-            { "clicks", clicks }, { "moves", moves }, { "wheels", wheels }, { "drags", drags },
+            { "clicks", clicks }, { "checked", check.Checked }, { "topRow", rows.TopIndex }, { "activations", activations }, { "moves", moves }, { "wheels", wheels }, { "drags", drags },
             // Diagnostics for a failed wait: which input arrived and whether snapshots are publishing.
             { "downs", downs }, { "ups", ups }, { "saves", saves }, { "saveFailures", saveFailures }, { "lastSaveError", lastSaveError },
             { "targets", new Dictionary<string, object> { { "text", Target(text) }, { "password", Target(password) }, { "button", Target(button) }, { "area", Target(area) } } }

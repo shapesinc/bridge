@@ -13,7 +13,7 @@ and 3MB JPEG.
 
 ## Native boundary
 
-The helper reads one UTF-8 JSON object from stdin (at most 32KiB), emits one JSON
+The helper reads one UTF-8 JSON object from stdin (at most 128KiB), emits one JSON
 receipt, and exits. It never opens a network listener, launches a shell, reads or
 changes the clipboard, requests elevation, switches desktops or attaches to
 another Windows session. It is invoked only behind the existing authenticated
@@ -56,6 +56,29 @@ Windows wheel input has native delta units, with 120 per detent, rather than
 macOS pixel scroll units. Observations and scroll receipts state this through
 `scroll_delta_unit`; exact pixel-distance scrolling is not claimed. `CMD` maps
 to the Windows key, while `CTRL`, `ALT` and `SHIFT` retain their native meanings.
+
+## One app's window
+
+`AppControl.cs` adds `apps`, and `observe` with `app` (name or executable) and an
+optional `window_id`. The window can be behind others. It is drawn with
+`PrintWindow`, listed through UI Automation, and used through UI Automation
+patterns, so the person keeps their pointer, keyboard and front app:
+
+- `click` presses, ticks, selects or opens one element; `set_text` fills a field
+  and `text_applied` says whether it kept the text; `scroll` moves by pixels of
+  content (up and left positive) and `scrolled` says whether it moved.
+- `type` and `press_key` work only while the observed window is already in front,
+  because Windows has one keyboard focus.
+- Right and double clicks, menus, and elements without a pattern return
+  `background_unavailable` with nothing sent. The whole screen remains for them.
+- A window is bound to its process, start time and bounds; an element to its
+  role and position. A change is refused. Password fields are named
+  `SecureTextField`, never read or filled. Minimized windows can't be observed,
+  and an app that isn't open isn't started.
+
+The managed .NET client can't turn off `AutoSetFocus`, which pulls a window
+forward to act on it, so the helper uses the COM client. `ImportUia.cs` builds
+its interface from Windows' own type library at build time, embedded in the helper.
 
 ## Build and verification
 

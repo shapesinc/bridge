@@ -89,7 +89,7 @@ function invokeNative(binary, request) {
 function createComputerControl({ platform = process.platform, binary = nativePath(platform),
   available = () => ["darwin", "win32"].includes(platform) && fs.existsSync(binary),
   invoke = (request) => invokeNative(binary, request), now = Date.now, ttl = 30000,
-  appControlAvailable = () => platform === "darwin" && available(),
+  appControlAvailable = () => available(),
   cursor = createShapeCursor({ platform, binary }), cursorLeadMs = 200 } = {}) {
   const observations = new Map();
   // On a Mac nothing moves the person's pointer or types into their front
@@ -131,7 +131,9 @@ function createComputerControl({ platform = process.platform, binary = nativePat
     }
     // Full-screen input moves the person's real pointer, so only one runs at a
     // time. App-scoped work goes to one app's window and runs in parallel.
-    if (!appRequest && busy) return failure("computer_busy", "Another computer operation is in progress. Observe again when it finishes.", { dispatched: false });
+    // On Windows keys go through the one real keyboard even for one app.
+    const exclusive = !appRequest || !background && ["type", "press_key"].includes(control.operation);
+    if (exclusive && busy) return failure("computer_busy", "Another computer operation is in progress. Observe again when it finishes.", { dispatched: false });
     for (const [id, saved] of observations) if (now() - saved.at > ttl) observations.delete(id);
     let expected, label;
     if (control.operation !== "observe" && control.operation !== "apps") {
@@ -155,7 +157,7 @@ function createComputerControl({ platform = process.platform, binary = nativePat
       // another backend worker retries the same observation. Observe to recover.
       observations.delete(control.observation_id);
     }
-    if (!appRequest) busy = true;
+    if (exclusive) busy = true;
     // Show where the shape is about to act before its input arrives.
     const pointing = background && expected?.mode === "app" && Boolean(cursor);
     const target = pointing ? inputPoint(expected, control) : null;
@@ -192,6 +194,7 @@ function createComputerControl({ platform = process.platform, binary = nativePat
         observations.set(id, { at: now(), scope: body.scope, app: value.app.pid, label: body.cursor?.label, expected: {
           mode: "app", pid: value.app.pid, window_id: value.window_id, bounds: value.bounds,
           width: value.width, height: value.height, element_identities: value.element_identities,
+          ...(typeof value.app.process_started === "string" ? { process_started: value.app.process_started } : {}),
         } });
         const { element_identities: _identities, display_id: _display, ...visible } = value;
         return { success: true, result: { ...visible, observation_id: id, expires_in_ms: ttl,
@@ -242,7 +245,7 @@ function createComputerControl({ platform = process.platform, binary = nativePat
       const { pointer: _pointer, ...receipt } = value;
       return { success: true, result: receipt };
     } catch { return failure("native_control_failed", "Computer control failed. Observe before continuing.", { outcome_unknown: control.operation !== "observe" }); }
-    finally { if (!appRequest) busy = false; }
+    finally { if (exclusive) busy = false; }
   }
   return { execute, available, appControlAvailable, close: () => cursor?.close() };
 }

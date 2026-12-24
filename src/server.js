@@ -273,7 +273,7 @@ function startServer({ port, token, computerControl = createComputerControl(), p
         agent_images: true, agent_any_folder: true,
         ...runtimeCapabilities(), computer_control: computerControl.available(),
         computer_app_control: Boolean(computerControl.appControlAvailable?.()),
-        computer_brief_activation: Boolean(computerControl.appControlAvailable?.()),
+        computer_brief_activation: platform === "darwin" && Boolean(computerControl.appControlAvailable?.()),
         messages_send: messages.available() } });
     }
 
