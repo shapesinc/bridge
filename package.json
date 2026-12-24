@@ -1,6 +1,6 @@
 {
   "name": "@shapesinc/bridge",
-  "version": "0.2.12",
+  "version": "2026.12.0",
   "description": "shapesSI Bridge: connect your computer to shapesSI so the chats you allow can use it. A small background app you run and control.",
   "bin": {
     "bridge": "bin/cli.js",
