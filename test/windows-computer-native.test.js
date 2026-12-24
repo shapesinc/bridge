@@ -158,12 +158,17 @@ test("Windows works in one covered window without taking the front or the pointe
   const password = view.elements.find(e => e.role === "SecureTextField");
   assert.ok(password && password.value === undefined, JSON.stringify(view.elements.slice(0, 10)));
 
+  assert.ok(view.text.includes("Total: 42 tickets"), JSON.stringify(view.text));
+  assert.equal(view.elements.find(e => e.label === "Agree").on, false);
+  assert.equal(typeof view.more_elements, "boolean");
+
   let reply = await act("click", e => e.label === "Count");
   assert.equal(reply.success, true, reply.error);
   await until(behind.state, value => value.clicks === 1, "the covered button was pressed once");
   reply = await act("click", e => e.label === "Agree");
   assert.equal(reply.success, true, reply.error);
   await until(behind.state, value => value.checked === true, "the covered box was ticked");
+  assert.equal((await observe()).elements.find(e => e.label === "Agree").on, true);
   reply = await act("set_text", e => /^Text(Field|Area)$/.test(e.role), { text: "one \u03c0 \ud83d\ude00\r\ntwo" });
   assert.equal(reply.success, true, reply.error); assert.equal(reply.result.text_applied, true);
   await until(behind.state, value => value.text === "one \u03c0 \ud83d\ude00\r\ntwo", "the covered field took the text");

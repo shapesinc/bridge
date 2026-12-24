@@ -39,7 +39,8 @@ internal sealed class ComputerFixture : Form {
         Text = "shapesSI owned Windows acceptance fixture";
         Size = new Size(780, 440); StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
-        Controls.AddRange(new Control[] { text, password, button, area, rows, check });
+        Controls.AddRange(new Control[] { text, password, button, area, rows, check,
+            new Label { Text = "Total: 42 tickets", Location = new Point(560, 280), Size = new Size(160, 24) } });
         for (int i = 0; i < 200; i++) rows.Items.Add("row " + i);
         Activated += delegate { activations++; };
         button.Click += delegate { clicks++; };

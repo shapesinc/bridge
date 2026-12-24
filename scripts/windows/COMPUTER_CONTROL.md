@@ -62,7 +62,9 @@ to the Windows key, while `CTRL`, `ALT` and `SHIFT` retain their native meanings
 `AppControl.cs` adds `apps`, and `observe` with `app` (name or executable) and an
 optional `window_id`. The window can be behind others. It is drawn with
 `PrintWindow`, listed through UI Automation, and used through UI Automation
-patterns, so the person keeps their pointer, keyboard and front app:
+patterns, so the person keeps their pointer, keyboard and front app. The view also
+carries the window's plain `text`, which elements are `on`, `selected` or `focused`,
+and `more_elements` when the list was cut:
 
 - `click` presses, ticks, selects or opens one element; `set_text` fills a field
   and `text_applied` says whether it kept the text; `scroll` moves by pixels of

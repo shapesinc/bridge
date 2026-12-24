@@ -43,7 +43,8 @@ internal static partial class Computer {
     private sealed class Element {
         internal UIA.IUIAutomationElement Source;
         internal string Role, Label, Text;
-        internal bool Enabled, Password;
+        internal bool Enabled, Password, Selected, Focused;
+        internal bool? On;
         internal Rectangle Frame;
     }
 
@@ -152,7 +153,7 @@ internal static partial class Computer {
         { 50011, "MenuItem" }, { 50013, "RadioButton" }, { 50015, "Slider" }, { 50016, "Stepper" }, { 50019, "Tab" }, { 50024, "TreeItem" },
         { 50029, "Cell" }, { 50030, "TextArea" }, { 50031, "SplitButton" }, { 50035, "ColumnHeader" }
     };
-    private const int Bounding = 30001, ControlType = 30003, NameId = 30005, Enabled = 30010, IsPassword = 30019, Offscreen = 30022, ValueId = 30045, ReadOnly = 30046, ScrollAvailable = 30034;
+    private const int Bounding = 30001, ControlType = 30003, NameId = 30005, Enabled = 30010, IsPassword = 30019, Offscreen = 30022, ValueId = 30045, ScrollAvailable = 30034, Focus = 30008, IsSelected = 30079, ToggleState = 30086;
 
     private static UIA.IUIAutomationCondition Shown(UIA.IUIAutomation2 automation, UIA.IUIAutomationCondition what) {
         return automation.CreateAndCondition(what, automation.CreatePropertyCondition(Offscreen, false));
@@ -164,7 +165,7 @@ internal static partial class Computer {
             types = types == null ? one : automation.CreateOrCondition(types, one);
         }
         var cache = automation.CreateCacheRequest();
-        foreach (int property in new int[] { Bounding, ControlType, NameId, Enabled, IsPassword, ValueId }) cache.AddProperty(property);
+        foreach (int property in new int[] { Bounding, ControlType, NameId, Enabled, IsPassword, ValueId, Focus, IsSelected, ToggleState }) cache.AddProperty(property);
         var found = automation.ElementFromHandle(window).FindAllBuildCache(UIA.TreeScope.TreeScope_Descendants, Shown(automation, types), cache);
         var result = new List<Element>();
         for (int i = 0; found != null && i < found.Length && result.Count < MaxElements; i++) {
@@ -174,9 +175,27 @@ internal static partial class Computer {
             if (frame.Width < 2 || frame.Height < 2 || !Roles.TryGetValue(source.CachedControlType, out role)) continue;
             bool password = source.CachedIsPassword != 0;
             result.Add(new Element { Source = source, Role = password ? "SecureTextField" : role, Password = password, Label = Clip(source.CachedName, 80),
-                Text = password ? null : Clip(source.GetCachedPropertyValue(ValueId) as string, 80), Enabled = source.CachedIsEnabled != 0, Frame = frame });
+                Text = password ? null : Clip(source.GetCachedPropertyValue(ValueId) as string, 80), Enabled = source.CachedIsEnabled != 0, Frame = frame,
+                // Properties a control doesn't have come back as a marker object, not a bool or int.
+                Focused = source.CachedHasKeyboardFocus != 0, Selected = Equals(source.GetCachedPropertyValueEx(IsSelected, 1), true),
+                On = Toggled(source.GetCachedPropertyValueEx(ToggleState, 1)) });
         }
         return result;
+    }
+    private static bool? Toggled(object state) { return state is int ? (bool?)((int)state == 1) : null; }
+    // Text the window shows that no listed element already says, within a budget.
+    private static string[] WindowText(UIA.IUIAutomation2 automation, AppWindow window, List<Element> listed) {
+        var cache = automation.CreateCacheRequest(); cache.AddProperty(NameId); cache.AddProperty(Bounding);
+        var found = automation.ElementFromHandle(window.Handle).FindAllBuildCache(UIA.TreeScope.TreeScope_Descendants,
+            Shown(automation, automation.CreatePropertyCondition(ControlType, 50020)), cache);
+        var said = listed.SelectMany(e => new string[] { e.Label, e.Text }).Where(t => t != null).ToList(); var texts = new List<string>(); int left = 2400;
+        for (int i = 0; found != null && i < found.Length && i < 600 && texts.Count < 80; i++) {
+            var rect = found.GetElement(i).CachedBoundingRectangle; string text = Clip(found.GetElement(i).CachedName, 160);
+            if (text == null || text.Length > left || !window.Bounds.IntersectsWith(Rectangle.FromLTRB(rect.left, rect.top, rect.right, rect.bottom))
+                || texts.Contains(text) || said.Any(t => t.Contains(text))) continue;
+            texts.Add(text); left -= text.Length;
+        }
+        return texts.ToArray();
     }
     // Chromium builds a page's elements only once something asks for them.
     private static List<Element> LoadedElements(UIA.IUIAutomation2 automation, AppWindow window) {
@@ -220,7 +239,8 @@ internal static partial class Computer {
         ActiveDesktop();
         AppWindow window = FindWindow(Text(request, "app"), Value(request, "window_id"));
         AppAuthority(window.Pid);
-        var elements = LoadedElements(Automation(), window);
+        var automation = Automation();
+        var elements = LoadedElements(automation, window); var text = WindowText(automation, window, elements);
         byte[] image; int width, height;
         using (var capture = CaptureWindow(window)) {
             double scale = Math.Min(1.0, 1600.0 / Math.Max(capture.Width, capture.Height));
@@ -236,6 +256,9 @@ internal static partial class Computer {
             if (element.Label != null) entry["label"] = element.Label;
             if (element.Text != null) entry["value"] = element.Text;
             if (!element.Enabled) entry["enabled"] = false;
+            if (element.On != null) entry["on"] = element.On.Value;
+            if (element.Selected) entry["selected"] = true;
+            if (element.Focused) entry["focused"] = true;
             listed.Add(entry);
             identities.Add(Map("index", i, "role", element.Role, "frame", Bounds(f)));
         }
@@ -245,6 +268,7 @@ internal static partial class Computer {
             "app", Map("pid", window.Pid, "bundle_id", window.Exe, "name", window.Name, "process_started", window.Started),
             "frontmost", Map("pid", front == null ? 0 : front.Pid, "bundle_id", "", "name", front == null ? "" : front.Name),
             "launched", false, "raised", false, "elements", listed.ToArray(), "element_identities", identities.ToArray(),
+            "text", text, "more_elements", elements.Count >= MaxElements,
             "image_base64", Convert.ToBase64String(image), "image_content_type", "image/jpeg");
     }
 
