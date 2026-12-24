@@ -7,14 +7,16 @@
 const { spawn } = require("node:child_process");
 const { ensureCloudflared } = require("./cloudflared");
 
+// cloudflared prints this when Cloudflare refuses another quick tunnel from this network.
+const RATE_LIMIT_RE = /\b(?:status(?: code)?:? 429|429 Too Many Requests)\b/i;
 const URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
 
 /**
  * @param {{port:number, log?:(msg:string)=>void}} opts
  * @returns {Promise<{url:string, child:import('node:child_process').ChildProcess}>}
  */
-async function startTunnel({ port, log = () => {} }) {
-  const bin = await ensureCloudflared(log);
+async function startTunnel({ port, log = () => {}, binary = ensureCloudflared }) {
+  const bin = await binary(log);
   log("opening secure public tunnel…");
 
   const child = spawn(
@@ -24,7 +26,7 @@ async function startTunnel({ port, log = () => {} }) {
   );
 
   return new Promise((resolve, reject) => {
-    let settled = false;
+    let settled = false, output = "";
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
@@ -33,7 +35,9 @@ async function startTunnel({ port, log = () => {} }) {
     }, 30000);
 
     const scan = (buf) => {
-      const m = String(buf).match(URL_RE);
+      if (settled) return;
+      output = (output + buf).slice(-8192);
+      const m = output.match(URL_RE);
       if (m && !settled) {
         settled = true;
         clearTimeout(timer);
@@ -43,11 +47,14 @@ async function startTunnel({ port, log = () => {} }) {
 
     child.stdout.on("data", scan);
     child.stderr.on("data", scan);
-    child.on("exit", (code) => {
+    // "close" rather than "exit": the reason can still be in the pipe at exit.
+    child.on("close", (code) => {
       if (!settled) {
         settled = true;
         clearTimeout(timer);
-        reject(new Error(`tunnel exited early (code ${code})`));
+        reject(RATE_LIMIT_RE.test(output)
+          ? Object.assign(new Error("Cloudflare is limiting new secure tunnels from this network; waiting before trying again."), { code: "tunnel_rate_limited" })
+          : new Error(`tunnel exited early (code ${code})`));
       }
     });
     child.on("error", (error) => {

@@ -209,6 +209,25 @@ for (const recoverSecond of [false, true]) {
   }));
 }
 
+test("a rate limited tunnel waits minutes between tries, then connects", async (t) => fixture(async (abort) => {
+  const timer = clock(t), mock = dependencies(), delays = [];
+  t.mock.method(Math, "random", () => 0);
+  let launches = 0;
+  const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
+    tunnelFactory: async () => {
+      if (++launches <= 5) throw Object.assign(new Error("limited"), { code: "tunnel_rate_limited" });
+      return mock.options.tunnelFactory();
+    },
+    request: async () => ({}),
+  });
+  try {
+    await timer.settle();
+    while (launches < 6) { delays.push(timer.next()); await timer.settle(); }
+    assert.deepEqual(delays, [60000, 120000, 240000, 300000, 300000]);
+    assert.equal(readState("status").connection, "connected");
+  } finally { abort.abort(); await running; }
+}));
+
 test("cancelling warmup closes the original tunnel without registering, revoking or retrying", async (t) => fixture(async (abort) => {
   const timer = clock(t), mock = dependencies(), routes = [], saved = readState("config");
   const running = runDaemon({ ...mock.options, heartbeatMs: 30000, retryMs: 1000, monotonicNow: timer.now, signal: abort.signal,
