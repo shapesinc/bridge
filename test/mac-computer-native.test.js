@@ -1,7 +1,7 @@
 "use strict";
 // macOS-only runtime acceptance with the actual helper, Accessibility and an
 // owned test app. Needs a logged-in desktop whose test runner has Accessibility
-// and Screen Recording, so CI skips it; a skip is not proof.
+// and Screen Recording: CI's mac-runtime job has both. A skip is not proof.
 //
 //   xcrun swiftc -parse-as-library scripts/mac/computer.swift scripts/mac/cursor.swift -o /tmp/computer
 //   SHAPES_TEST_COMPUTER_HELPER=/tmp/computer node --test test/mac-computer-native.test.js
@@ -63,6 +63,12 @@ test("a file is chosen in an Open sheet while a same-size window of the app is i
   }
   assert.ok(windows["Fixture Target"] && windows["Fixture Decoy"] && windows.Open, "fixture windows and its Open sheet are listed");
   await pause(1500); // the other window has moved in front by now
+  // The panel is drawn by another process, which can take a while on a cold Mac.
+  for (let i = 0; i < 20; i++) {
+    const seen = native({ operation: "observe", app: BUNDLE, window_id: windows.Open });
+    if (seen.result?.elements.some((e) => e.value === "picker-target-file.txt")) break;
+    await pause(1000);
+  }
 
   const observe = (title) => {
     const reply = native({ operation: "observe", app: BUNDLE, window_id: windows[title] });
@@ -78,7 +84,7 @@ test("a file is chosen in an Open sheet while a same-size window of the app is i
   // The sheet belongs to its window: observing either shows the panel's controls.
   for (const title of ["Fixture Target", "Open"]) {
     const view = observe(title);
-    assert.ok(labels(view).includes("Open") && labels(view).includes("Cancel"), `${title} lists the panel's buttons`);
+    assert.ok(labels(view).includes("Open") && labels(view).includes("Cancel"), `${title} lists the panel's buttons: ${JSON.stringify(view.elements).slice(0, 1500)}`);
     assert.ok(view.elements.some((e) => e.value === "picker-target-file.txt"), `${title} lists the folder's files`);
   }
 
