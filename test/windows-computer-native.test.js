@@ -126,7 +126,7 @@ test("Windows works in one covered window without taking the front or the pointe
     return { child, state: () => JSON.parse(fs.readFileSync(file, "utf8")) };
   };
   t.after(() => new Promise(resolve => setTimeout(resolve, 500)).then(() => fs.rmSync(directory, { recursive: true, force: true })));
-  const behind = await open("behind"), front = await open("front"); // same size and place: fully covers the first
+  const fixtures = [await open("one"), await open("two")]; // same size and place: one fully covers the other
   await pause();
   const controller = createComputerControl({ platform: "win32", binary: helper }), scope = "a".repeat(64);
   const run = control => controller.execute({ scope, control });
@@ -134,7 +134,13 @@ test("Windows works in one covered window without taking the front or the pointe
   assert.equal(apps.success, true, apps.error);
   const app = apps.result.apps.filter(entry => entry.bundle_id === "computerfixture.exe");
   assert.equal(app.length, 2, JSON.stringify(apps.result.apps));
+  // Windows decides which of the two is in front.
   const target = app.find(entry => !entry.frontmost);
+  assert.ok(target && app.some(entry => entry.frontmost), JSON.stringify(app));
+  const first = await run({ operation: "observe", app: "ComputerFixture", window_id: target.windows[0].window_id });
+  assert.equal(first.success, true, `${first.error_type}: ${first.error}`);
+  const behind = fixtures.find(f => f.child.pid === first.result.app.pid), front = fixtures.find(f => f !== behind);
+  assert.ok(behind, "the owned fixture was observed; never another app");
   const observe = async () => {
     const reply = await run({ operation: "observe", app: "ComputerFixture", window_id: target.windows[0].window_id });
     assert.equal(reply.success, true, `${reply.error_type}: ${reply.error}`);
