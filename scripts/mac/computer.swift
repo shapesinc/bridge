@@ -130,6 +130,12 @@ func axFrame(_ element: AXUIElement) -> CGRect? {
           AXValueGetValue(p, .cgPoint, &position), AXValueGetValue(s, .cgSize, &size) else { return nil }
     return CGRect(origin: position, size: size)
 }
+// AppKit's password field is a plain text field by role; only its subrole says
+// it is secure. A few toolkits use the secure name as the role itself.
+func isPassword(_ element: AXUIElement) -> Bool {
+    let secure = "AXSecureTextField"
+    return (axValue(element, kAXRoleAttribute) as String?) == secure || (axValue(element, kAXSubroleAttribute) as String?) == secure
+}
 func axActions(_ element: AXUIElement) -> [String] {
     var names: CFArray?
     guard AXUIElementCopyActionNames(element, &names) == .success else { return [] }
@@ -217,7 +223,8 @@ func describe(_ element: AXUIElement) -> [String: Any] {
     let title = clip(axValue(element, kAXTitleAttribute)) ?? clip(axValue(element, kAXDescriptionAttribute))
         ?? clip(axValue(element, kAXHelpAttribute))
     if let title { entry["label"] = title }
-    if role != "AXSecureTextField", let value: String = axValue(element, kAXValueAttribute), let v = clip(value) { entry["value"] = v }
+    if isPassword(element) { entry["role"] = "SecureTextField" } // named so a shape leaves it to the person; never its value
+    else if let value: String = axValue(element, kAXValueAttribute), let v = clip(value) { entry["value"] = v }
     if let enabled: Bool = axValue(element, kAXEnabledAttribute), !enabled { entry["enabled"] = false }
     return entry
 }
@@ -726,7 +733,7 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
             throw fail("invalid_arguments", "Supply an element index and at most 4096 characters.")
         }
         let e = try element(index)
-        guard (axValue(e, kAXRoleAttribute) as String?) != "AXSecureTextField" else {
+        guard !isPassword(e) else {
             throw fail("secure_input", "That is a password field. The person must fill it.")
         }
         AXUIElementSetAttributeValue(e, kAXFocusedAttribute as CFString, kCFBooleanTrue)
@@ -736,8 +743,10 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
         method = "accessibility"
     case "type":
         guard let text = request["text"] as? String, !text.isEmpty, text.utf16.count <= 4096 else { throw fail("invalid_arguments", "Supply at most 4096 UTF-16 units of text.") }
-        if let focused: AXUIElement = axValue(target.appElement, kAXFocusedUIElementAttribute),
-           (axValue(focused, kAXRoleAttribute) as String?) != "AXSecureTextField",
+        let focused: AXUIElement? = axValue(target.appElement, kAXFocusedUIElementAttribute)
+        // Refused outright: falling through would post the text as keys.
+        if let focused, isPassword(focused) { throw fail("secure_input", "The focused field is a password field. The person must fill it.") }
+        if let focused,
            AXUIElementSetAttributeValue(focused, kAXSelectedTextAttribute as CFString, text as CFString) == .success {
             method = "accessibility"; break
         }
@@ -769,6 +778,11 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
         let modifiers: [String: (CGKeyCode, CGEventFlags)] = ["CMD":(55,.maskCommand),"SHIFT":(56,.maskShift),"ALT":(58,.maskAlternate),"CTRL":(59,.maskControl)]
         guard let chord = request["keys"] as? [String], let last = chord.last, let code = keys[last], chord.count <= 5,
               Set(chord).count == chord.count, chord.dropLast().allSatisfy({ modifiers[$0] != nil }) else { throw fail("invalid_arguments", "Use modifiers CMD/CTRL/ALT/SHIFT followed by one supported key.") }
+        // Return, Tab and shortcuts are fine in a password field; characters are the person's to enter.
+        if last.count == 1 || last == "SPACE", chord.dropLast().allSatisfy({ $0 == "SHIFT" || $0 == "ALT" }),
+           let focused: AXUIElement = axValue(target.appElement, kAXFocusedUIElementAttribute), isPassword(focused) {
+            throw fail("secure_input", "The focused field is a password field. The person must fill it.")
+        }
         if chord == ["RETURN"], let focused: AXUIElement = axValue(target.appElement, kAXFocusedUIElementAttribute),
            axActions(focused).contains(kAXConfirmAction as String),
            AXUIElementPerformAction(focused, kAXConfirmAction as CFString) == .success { method = "accessibility"; break }

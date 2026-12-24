@@ -44,7 +44,9 @@ person can keep using the Mac:
 
 Observations stay single-use and scoped to the chat. Using one never voids
 another chat's observation. App-scoped operations run in parallel. Password
-fields are never filled. Windows reports `computer_app_control` false for now
+fields are listed as `SecureTextField` without their value and never filled:
+`set_text`, `type` and character keys return `secure_input`. They are recognized
+by role or subrole, since AppKit's is a plain text field by role. Windows reports `computer_app_control` false for now
 and rejects app-scoped operations without dispatching.
 
 ## The person's pointer and keyboard stay theirs (macOS)
