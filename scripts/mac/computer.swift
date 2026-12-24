@@ -598,7 +598,7 @@ func appInput(_ request: [String: Any]) async throws -> [String: Any] {
         throw fail("desktop_changed", "The window moved or resized. Observe the app again.")
     }
     guard let window = target.window else {
-        throw fail("window_unavailable", "That window is on another desktop or in a hidden tab, so its controls can't be used. Nothing was sent. Use another window of this app or its menu, or ask the person to show it.")
+        throw fail("window_unavailable", "That window is on another desktop or in a hidden tab, so its controls can't be used. Nothing was sent. To show it, observe the app's window that is showing and pick this one from its Window menu, or ask the person.")
     }
     let frame = target.frame
     let operation = request["operation"] as? String ?? ""

@@ -2,12 +2,17 @@
 // that hides behind the first as a tab.
 import AppKit
 
-final class LettersField: NSTextField {
+// Accessibility calls succeed on it either way, as in apps that validate input.
+final class LettersField: NSView {
+    var held = ""
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .textField }
+    override func accessibilityLabel() -> String? { "Letters" }
+    override func accessibilityValue() -> Any? { held }
     override func setAccessibilityValue(_ value: Any?) {
         let text = (value as? String) ?? ""
-        if text.rangeOfCharacter(from: .decimalDigits) == nil { stringValue = text }
+        if text.rangeOfCharacter(from: .decimalDigits) == nil { held = text }
     }
-    override func accessibilityValue() -> Any? { stringValue }
 }
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
@@ -24,10 +29,6 @@ rows.string = (0..<400).map { "row \($0)" }.joined(separator: "\n")
 rows.isEditable = false
 scroll.documentView = rows
 let field = LettersField(frame: NSRect(x: 10, y: 20, width: 300, height: 24))
-field.setAccessibilityLabel("Letters")
-field.cell?.setAccessibilityElement(false)
-field.setAccessibilityElement(true)
-field.setAccessibilityRole(.textField)
 front.contentView!.addSubview(scroll)
 front.contentView!.addSubview(field)
 let secret = NSButton(title: "Behind", target: nil, action: nil)
@@ -37,7 +38,7 @@ front.makeKeyAndOrderFront(nil)
 front.addTabbedWindow(hidden, ordered: .above)
 front.makeKeyAndOrderFront(nil)
 Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-    let held: [String: Any] = ["letters": field.stringValue, "top": scroll.contentView.bounds.minY]
+    let held: [String: Any] = ["letters": field.held, "top": scroll.contentView.bounds.minY]
     try? JSONSerialization.data(withJSONObject: held).write(to: URL(fileURLWithPath: CommandLine.arguments[1]), options: .atomic)
 }
 app.run()
