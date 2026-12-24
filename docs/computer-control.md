@@ -27,7 +27,9 @@ person can keep using the Mac:
   that window alone with ScreenCaptureKit, even when other windows cover it.
   An app that is not running is launched without activation. The reply adds
   the window's `elements`: actionable accessibility elements, each with an
-  `index`, role, label/value and `frame` in window-image pixels. Electron apps
+  `index`, role, label/value and `frame` in window-image pixels, and `on`,
+  `selected` or `focused` where they apply. `text` is the plain text it shows,
+  and `more_elements` says the list was cut. Electron apps
   are asked to expose their accessibility tree first. Chromium and Electron
   apps stop drawing a window that is completely covered; such a window is
   raised with the accessibility raise action before capture (`raised: true`).

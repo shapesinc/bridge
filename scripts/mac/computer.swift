@@ -220,7 +220,8 @@ func pageIsListed(_ window: AXUIElement) -> Bool {
 // The same deterministic walk runs in the observing and the acting process,
 // so an index refers to the same element; role and frame are checked again
 // before any action.
-func collectElements(_ window: AXUIElement, limit: Int = 150) -> [AXUIElement] {
+let elementLimit = 150
+func collectElements(_ window: AXUIElement, limit: Int = elementLimit) -> [AXUIElement] {
     var found: [AXUIElement] = [], visited = 0
     func walk(_ element: AXUIElement, _ depth: Int) {
         guard found.count < limit, visited < 6000, depth < 60 else { return }
@@ -234,12 +235,47 @@ func collectElements(_ window: AXUIElement, limit: Int = 150) -> [AXUIElement] {
     return found
 }
 
+// Plain text under an element, in reading order.
+func staticTexts(_ root: AXUIElement, limit: Int, visits: Int, within: CGRect? = nil) -> [String] {
+    var found: [String] = [], visited = 0
+    func walk(_ element: AXUIElement, _ depth: Int) {
+        guard found.count < limit, visited < visits, depth < 60 else { return }
+        visited += 1
+        if (axValue(element, kAXRoleAttribute) as String?) == "AXStaticText" {
+            if let within, !(axFrame(element).map { $0.width > 1 && $0.height > 1 && within.intersects($0) } ?? false) { return }
+            if let text = clip(axValue(element, kAXValueAttribute), 160) ?? clip(axValue(element, kAXTitleAttribute), 160), !found.contains(text) { found.append(text) }
+            return
+        }
+        for child in (axValue(element, kAXChildrenAttribute) as [AXUIElement]?) ?? [] { walk(child, depth + 1) }
+    }
+    walk(root, 0)
+    return found
+}
+// Text the window shows that no listed element already says, within a budget.
+func windowText(_ window: AXUIElement, _ frame: CGRect, _ listed: [[String: Any]]) -> [String] {
+    let said = Set(listed.flatMap { [$0["label"] as? String, $0["value"] as? String].compactMap { $0 } })
+    var left = 2400
+    return staticTexts(window, limit: 80, visits: 3000, within: frame).filter { text in
+        guard !said.contains(text), !said.contains(where: { $0.contains(text) }), left >= text.count else { return false }
+        left -= text.count; return true
+    }
+}
+let toggles: Set<String> = ["AXCheckBox", "AXRadioButton"]
+
 func describe(_ element: AXUIElement) -> [String: Any] {
     let role: String = axValue(element, kAXRoleAttribute) ?? ""
     var entry: [String: Any] = ["role": role.hasPrefix("AX") ? String(role.dropFirst(2)) : role]
     let title = clip(axValue(element, kAXTitleAttribute)) ?? clip(axValue(element, kAXDescriptionAttribute))
         ?? clip(axValue(element, kAXHelpAttribute))
     if let title { entry["label"] = title }
+    else if role == "AXRow" || role == "AXCell" || role == "AXOutlineRow" {
+        // A row rarely has a name of its own; its texts say which one it is.
+        let texts = staticTexts(element, limit: 3, visits: 40)
+        if let name = clip(texts.joined(separator: " · ")) { entry["label"] = name }
+    }
+    if toggles.contains(role), let on: NSNumber = axValue(element, kAXValueAttribute) { entry["on"] = on.intValue == 1 }
+    if (axValue(element, kAXSelectedAttribute) as Bool?) == true { entry["selected"] = true }
+    if (axValue(element, kAXFocusedAttribute) as Bool?) == true { entry["focused"] = true }
     if isPassword(element) { entry["role"] = "SecureTextField" } // named so a shape leaves it to the person; never its value
     else if let value: String = axValue(element, kAXValueAttribute), let v = clip(value) { entry["value"] = v }
     if let enabled: Bool = axValue(element, kAXEnabledAttribute), !enabled { entry["enabled"] = false }
@@ -435,11 +471,13 @@ func observeApp(_ request: [String: Any]) async throws -> [String: Any] {
         identities.append(["index": index, "role": (axValue(element, kAXRoleAttribute) as String?) ?? "", "frame": rectangle(f)])
     }
     let front = NSWorkspace.shared.frontmostApplication
+    let text = target.window.map { windowText($0, frame, listed) } ?? []
     return ["width": image.width, "height": image.height, "display_id": 0,
             "bounds": rectangle(frame), "window_id": Int(target.windowID), "window_title": clip(scWindow.title, 120) ?? "",
             "app": ["pid": app.processIdentifier, "bundle_id": app.bundleIdentifier ?? "", "name": app.localizedName ?? ""],
             "frontmost": ["pid": Int(front?.processIdentifier ?? 0), "bundle_id": front?.bundleIdentifier ?? "", "name": front?.localizedName ?? ""] as [String: Any],
             "launched": launched, "raised": raised, "controls_unavailable": target.window == nil, "elements": listed, "element_identities": identities,
+            "text": text, "more_elements": elements.count >= elementLimit,
             "image_base64": jpeg.base64EncodedString(), "image_content_type": "image/jpeg"]
 }
 
