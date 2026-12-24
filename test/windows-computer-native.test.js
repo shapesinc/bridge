@@ -116,3 +116,78 @@ test("Windows native parser rejects an unsupported request without input", { ski
   const reply = await native({ operation: "shell", command: "must-not-run" });
   assert.equal(reply.success, false); assert.equal(reply.dispatched, false); assert.equal(reply.error_type, "invalid_arguments");
 });
+
+test("Windows works in one covered window without taking the front or the pointer", { skip: skipped, timeout: 90000 }, async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "shapes-app-native-"));
+  const open = async name => {
+    const file = path.join(directory, `${name}.json`), child = spawn(fixture, [file], { stdio: "ignore", windowsHide: false });
+    t.after(() => child.kill());
+    await until(() => JSON.parse(fs.readFileSync(file, "utf8")), value => value.pid === child.pid, `${name} opened`, 30000);
+    return { child, state: () => JSON.parse(fs.readFileSync(file, "utf8")) };
+  };
+  t.after(() => new Promise(resolve => setTimeout(resolve, 500)).then(() => fs.rmSync(directory, { recursive: true, force: true })));
+  const fixtures = [await open("one"), await open("two")]; // same size and place: one fully covers the other
+  await pause();
+  const controller = createComputerControl({ platform: "win32", binary: helper }), scope = "a".repeat(64);
+  const run = control => controller.execute({ scope, control });
+  const apps = await run({ operation: "apps" });
+  assert.equal(apps.success, true, apps.error);
+  const app = apps.result.apps.filter(entry => entry.bundle_id === "computerfixture.exe");
+  assert.equal(app.length, 2, JSON.stringify(apps.result.apps));
+  // Listed front to back: the last one is covered by the other.
+  const target = app[1], order = JSON.stringify(app);
+  const first = await run({ operation: "observe", app: "ComputerFixture", window_id: target.windows[0].window_id });
+  assert.equal(first.success, true, `${first.error_type}: ${first.error}`);
+  const behind = fixtures.find(f => f.child.pid === first.result.app.pid), front = fixtures.find(f => f !== behind);
+  assert.ok(behind, "the owned fixture was observed; never another app");
+  const observe = async () => {
+    const reply = await run({ operation: "observe", app: "ComputerFixture", window_id: target.windows[0].window_id });
+    assert.equal(reply.success, true, `${reply.error_type}: ${reply.error}`);
+    assert.equal(reply.result.app.pid, behind.child.pid);
+    return reply.result;
+  };
+  const act = async (operation, pick, extra = {}) => {
+    const view = await observe(), element = pick && view.elements.find(pick);
+    if (pick) assert.ok(element, JSON.stringify(view.elements.slice(0, 20)));
+    const at = element && operation === "scroll" ? { point: [element.frame[0] + 20, element.frame[1] + 20] } : element ? { element: element.index } : {};
+    return run({ operation, observation_id: view.observation_id, ...at, ...extra });
+  };
+  const activations = behind.state().activations, others = front.state();
+  const view = await observe();
+  assert.deepEqual(Buffer.from(view.image_base64, "base64").subarray(0, 2), Buffer.from([0xff, 0xd8]));
+  const password = view.elements.find(e => e.role === "SecureTextField");
+  assert.ok(password && password.value === undefined, JSON.stringify(view.elements.slice(0, 10)));
+
+  assert.ok(view.text.includes("Total: 42 tickets"), JSON.stringify(view.text));
+  assert.equal(view.elements.find(e => e.label === "Agree").on, false);
+  assert.equal(typeof view.more_elements, "boolean");
+
+  let reply = await act("click", e => e.label === "Count");
+  assert.equal(reply.success, true, reply.error);
+  await until(behind.state, value => value.clicks === 1, "the covered button was pressed once");
+  reply = await act("click", e => e.label === "Agree");
+  assert.equal(reply.success, true, reply.error);
+  await until(behind.state, value => value.checked === true, "the covered box was ticked");
+  assert.equal((await observe()).elements.find(e => e.label === "Agree").on, true);
+  reply = await act("set_text", e => /^Text(Field|Area)$/.test(e.role), { text: "one \u03c0 \ud83d\ude00\r\ntwo" });
+  assert.equal(reply.success, true, reply.error); assert.equal(reply.result.text_applied, true);
+  await until(behind.state, value => value.text === "one \u03c0 \ud83d\ude00\r\ntwo", "the covered field took the text");
+  reply = await act("scroll", e => e.label === "row 0", { dx: 0, dy: -400 });
+  assert.equal(reply.success, true, reply.error); assert.equal(reply.result.scrolled, true);
+  await until(behind.state, value => value.topRow > 5 && value.topRow < 80, "the covered list scrolled about as far as asked");
+
+  // What only real input can do is refused, with nothing sent anywhere.
+  for (const [operation, pick, extra] of [["type", null, { text: "leak" }], ["press_key", null, { keys: ["A"] }],
+    ["click", e => e.label === "Count", { button: "right" }], ["menu", null, { path: ["File"] }]]) {
+    reply = await act(operation, pick, extra);
+    assert.equal(reply.error_type, "background_unavailable", `${operation}: ${JSON.stringify(reply)}`);
+    assert.equal(reply.dispatched, false);
+  }
+  assert.equal((await act("set_text", e => e.role === "SecureTextField", { text: "leak" })).error_type, "secure_input");
+  await pause(); await pause();
+  assert.equal(behind.state().passwordLength, 0);
+  assert.equal(behind.state().activations, activations, "the covered window never came forward");
+  assert.equal(front.state().text, others.text); assert.equal(front.state().clicks, others.clicks);
+  const after = (await run({ operation: "apps" })).result.apps.filter(entry => entry.bundle_id === "computerfixture.exe");
+  assert.equal(JSON.stringify(after), order, "the windows kept their order and focus");
+});

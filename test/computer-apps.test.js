@@ -128,13 +128,39 @@ test("app work runs in parallel and does not invalidate other chats' observation
   assert.ok(other.success);
 });
 
-test("Windows and older platforms report app control unavailable without dispatching", async () => {
+test("a platform without a helper reports app control unavailable without dispatching", async () => {
   const calls = [];
-  const control = createComputerControl({ platform: "win32", available: () => true, invoke: async (r) => { calls.push(r); return {}; } });
+  const control = createComputerControl({ platform: "linux", available: () => false, invoke: async (r) => { calls.push(r); return {}; } });
   const result = await control.execute({ scope: SCOPE, control: { operation: "observe", app: "Notepad" } });
   assert.equal(result.error_type, "computer_unsupported");
   assert.equal(calls.length, 0);
   assert.equal(control.appControlAvailable(), false);
+});
+
+test("Windows binds one app's window to its process, and keys take the one real keyboard", async () => {
+  const calls = []; let release;
+  const view = () => ({ width: 100, height: 80, window_id: 7, bounds: { x: 0, y: 0, width: 100, height: 80 },
+    app: { pid: 9, name: "Notepad", bundle_id: "notepad.exe", process_started: "638" }, elements: [], element_identities: [],
+    image_base64: "x", image_content_type: "image/jpeg" });
+  const control = createComputerControl({ platform: "win32", available: () => true, invoke: async (request) => {
+    calls.push(request);
+    if (request.operation === "observe") return { success: true, result: view() };
+    if (request.operation === "type") await new Promise((resolve) => { release = resolve; });
+    return { success: true, result: { dispatched: true, delivery_verified: false } };
+  } });
+  const run = (c) => control.execute({ scope: SCOPE, control: c });
+  const first = await run({ operation: "observe", app: "Notepad" });
+  assert.equal(control.appControlAvailable(), true); assert.equal(control.briefActivationAvailable(), false);
+  assert.equal(first.delivery, undefined, "only a Mac promises background delivery for every reply");
+  const typing = run({ operation: "type", text: "a", observation_id: first.result.observation_id });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(calls.at(-1).expected.process_started, "638");
+  const second = await run({ operation: "observe", app: "Notepad" });
+  assert.equal(second.success, true, "looking at an app doesn't wait for the keyboard");
+  assert.equal((await run({ operation: "press_key", keys: ["A"], observation_id: second.result.observation_id })).error_type, "computer_busy");
+  release(); assert.equal((await typing).success, true);
+  const third = await run({ operation: "observe", app: "Notepad" });
+  assert.equal((await run({ operation: "press_key", keys: ["A"], observation_id: third.result.observation_id })).success, true, "the keyboard is free again");
 });
 
 test("capabilities advertise background app control separately", async () => {
